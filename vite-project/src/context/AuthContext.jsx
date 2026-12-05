@@ -1,0 +1,98 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { supabase } from '../supabase.js';
+
+const AuthContext = createContext(null);
+
+// `forUser` records whose details these are, so a stale account is never
+// used for routing in the moment between sign-in and the next load.
+const empty = { forUser: null, profile: null, isPlatformAdmin: false, memberships: [] };
+
+export function AuthProvider({ children }) {
+  const [session, setSession] = useState(null);
+  const [sessionReady, setSessionReady] = useState(false);
+  const [account, setAccount] = useState(empty);
+  const [accountError, setAccountError] = useState(null);
+
+  // 1. Track the Supabase session. Only set state inside the listener:
+  //    calling Supabase from inside it can deadlock the auth client.
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      setSessionReady(true);
+    });
+    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  const userId = session?.user?.id ?? null;
+
+  // 2. Load who this person is: profile, platform admin flag, clinic memberships.
+  const loadAccount = useCallback(async () => {
+    if (!userId) {
+      setAccount(empty);
+      return;
+    }
+    setAccountError(null);
+    const [profile, admin, memberships] = await Promise.all([
+      supabase.from('profiles').select('id, full_name, email, phone').eq('id', userId).maybeSingle(),
+      supabase.from('platform_admins').select('user_id').eq('user_id', userId).maybeSingle(),
+      supabase.rpc('my_memberships'),
+    ]);
+    const error = profile.error ?? admin.error ?? memberships.error;
+    if (error) setAccountError(error.message);
+    setAccount({
+      forUser: userId,
+      profile: profile.data ?? null,
+      isPlatformAdmin: Boolean(admin.data),
+      memberships: memberships.data ?? [],
+    });
+  }, [userId]);
+
+  useEffect(() => {
+    if (sessionReady) loadAccount();
+  }, [sessionReady, loadAccount]);
+
+  const loading = !sessionReady || account.forUser !== userId;
+
+  const value = useMemo(
+    () => ({
+      session,
+      user: session?.user ?? null,
+      profile: account.profile,
+      isPlatformAdmin: account.isPlatformAdmin,
+      memberships: account.memberships,
+      loading,
+      error: accountError,
+      refresh: loadAccount,
+      signIn: (email, password) => supabase.auth.signInWithPassword({ email, password }),
+      signUp: (email, password, metadata) =>
+        supabase.auth.signUp({
+          email,
+          password,
+          options: { data: metadata, emailRedirectTo: `${window.location.origin}/app` },
+        }),
+      signOut: () => supabase.auth.signOut(),
+      sendPasswordReset: (email) =>
+        supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: `${window.location.origin}/update-password`,
+        }),
+      updatePassword: (password) => supabase.auth.updateUser({ password }),
+    }),
+    [session, account, loading, accountError, loadAccount],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used inside <AuthProvider>');
+  return ctx;
+}
+
+// Where a signed-in person belongs by default.
+export function homePathFor({ isPlatformAdmin, memberships }) {
+  if (isPlatformAdmin) return '/admin';
+  if (memberships.length > 0) return '/clinic';
+  return '/portal';
+}

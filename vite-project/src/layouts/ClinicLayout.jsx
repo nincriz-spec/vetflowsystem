@@ -1,0 +1,95 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import Icon from '../components/Icon.jsx';
+import Logo from '../components/Logo.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
+import { initials, ROLE_LABELS, STATUS_LABELS } from '../utils/format.js';
+
+const STORAGE_KEY = 'vetflow.activeClinic';
+const OPEN = ['setup', 'active'];
+
+function readStored() {
+  try { return localStorage.getItem(STORAGE_KEY); } catch { return null; }
+}
+
+export default function ClinicLayout() {
+  const { memberships, profile, signOut } = useAuth();
+  const [clinicId, setClinicId] = useState(readStored);
+  const location = useLocation();
+
+  // Pick the remembered clinic, else the first open one, else the first.
+  const membership = useMemo(
+    () => memberships.find((m) => m.clinic_id === clinicId)
+      ?? memberships.find((m) => OPEN.includes(m.clinic_status))
+      ?? memberships[0],
+    [memberships, clinicId],
+  );
+
+  useEffect(() => {
+    if (!membership) return;
+    try { localStorage.setItem(STORAGE_KEY, membership.clinic_id); } catch { /* private mode */ }
+  }, [membership]);
+
+  const isOpen = OPEN.includes(membership.clinic_status);
+  const canManage = ['owner', 'admin'].includes(membership.role);
+  const context = { membership, clinicId: membership.clinic_id, role: membership.role, canManage };
+
+  const link = ({ isActive }) => `side-link${isActive ? ' active' : ''}`;
+
+  return (
+    <div className="app-shell">
+      <nav className="sidebar" aria-label="Clinic portal">
+        <div className="sidebar-brand">
+          <Logo size={32} />
+          <div>
+            <div className="sidebar-product">VETFLOW</div>
+            {memberships.length > 1 ? (
+              <label className="clinic-switch">
+                <span className="sr-only">Clinic</span>
+                <select value={membership.clinic_id} onChange={(e) => setClinicId(e.target.value)}>
+                  {memberships.map((m) => <option key={m.clinic_id} value={m.clinic_id}>{m.clinic_name}</option>)}
+                </select>
+              </label>
+            ) : (
+              <div className="sidebar-clinic">{membership.clinic_name}</div>
+            )}
+          </div>
+        </div>
+
+        <NavLink end to="/clinic" className={link}><Icon name="dashboard" />Dashboard</NavLink>
+        <span className="side-link soon" title="Phase 3"><Icon name="calendar" />Appointments</span>
+        <span className="side-link soon" title="Phase 3"><Icon name="people" />Patients &amp; owners</span>
+        <span className="side-link soon" title="Phase 6"><Icon name="receipt" />Billing</span>
+        <span className="side-link soon" title="Phase 8"><Icon name="chart" />Reports</span>
+        {canManage && <NavLink to="/clinic/staff" className={link}><Icon name="people" />Staff</NavLink>}
+        {canManage && <NavLink to="/clinic/settings" className={link}><Icon name="settings" />Clinic settings</NavLink>}
+        {canManage && <NavLink to="/clinic/subscription" className={link}><Icon name="shield" />VETFLOW subscription</NavLink>}
+
+        <div className="sidebar-spacer" />
+        <div className="sidebar-user">
+          <span className="avatar">{initials(profile?.full_name)}</span>
+          <div className="sidebar-user-text">
+            <strong>{profile?.full_name || profile?.email}</strong>
+            <span>{ROLE_LABELS[membership.role]}</span>
+          </div>
+          <button type="button" className="icon-btn" onClick={signOut} aria-label="Sign out"><Icon name="logout" /></button>
+        </div>
+      </nav>
+
+      <main className="app-main">
+        {isOpen || (canManage && location.pathname.startsWith('/clinic/subscription')) ? (
+          <Outlet context={context} />
+        ) : (
+          <section className="notice-page">
+            <h1>{membership.clinic_name} is {STATUS_LABELS[membership.clinic_status].toLowerCase()}</h1>
+            <p>
+              Access to this workspace is paused. The clinic's records are kept safe.
+              Please contact the clinic owner or VETFLOW support to restore access.
+            </p>
+            {canManage && <p><Link className="btn btn-primary" to="/clinic/subscription">View VETFLOW invoices and balance</Link></p>}
+          </section>
+        )}
+      </main>
+    </div>
+  );
+}

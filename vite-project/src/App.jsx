@@ -1,0 +1,94 @@
+import { Navigate, Route, Routes } from 'react-router-dom';
+import ProtectedRoute from './components/ProtectedRoute.jsx';
+import Loading from './components/Loading.jsx';
+import { homePathFor, useAuth } from './context/AuthContext.jsx';
+
+import WebsiteLayout from './layouts/WebsiteLayout.jsx';
+import AuthLayout from './layouts/AuthLayout.jsx';
+import ClinicLayout from './layouts/ClinicLayout.jsx';
+import CustomerLayout from './layouts/CustomerLayout.jsx';
+import AdminLayout from './layouts/AdminLayout.jsx';
+
+import Home from './pages/website/Home.jsx';
+import Login from './pages/auth/Login.jsx';
+import Register from './pages/auth/Register.jsx';
+import ForgotPassword from './pages/auth/ForgotPassword.jsx';
+import UpdatePassword from './pages/auth/UpdatePassword.jsx';
+import ClinicDashboard from './pages/clinic/Dashboard.jsx';
+import ClinicStaff from './pages/clinic/Staff.jsx';
+import ClinicSettings from './pages/clinic/Settings.jsx';
+import ClinicSubscription from './pages/clinic/Subscription.jsx';
+import CustomerHome from './pages/customer/Home.jsx';
+import CustomerProfile from './pages/customer/Profile.jsx';
+import AdminClinics from './pages/admin/Clinics.jsx';
+import ClinicDetail from './pages/admin/ClinicDetail.jsx';
+import AdminBilling from './pages/admin/Billing.jsx';
+import InvoiceDetail from './pages/admin/InvoiceDetail.jsx';
+import AdminReports from './pages/admin/Reports.jsx';
+import AdminSettings from './pages/admin/Settings.jsx';
+import BillingPrint from './pages/BillingPrint.jsx';
+import NotFound from './pages/NotFound.jsx';
+
+// Sends a signed-in person to the portal they belong in.
+function RoleRedirect() {
+  const auth = useAuth();
+  if (auth.loading) return <Loading />;
+  return <Navigate to={homePathFor(auth)} replace />;
+}
+
+export default function App() {
+  return (
+    <Routes>
+      {/* Public clinic website (built out in Phase 2) */}
+      <Route element={<WebsiteLayout />}>
+        <Route index element={<Home />} />
+      </Route>
+
+      {/* Sign in, sign up, password reset */}
+      <Route element={<AuthLayout />}>
+        <Route path="login" element={<Login />} />
+        <Route path="register" element={<Register />} />
+        <Route path="forgot-password" element={<ForgotPassword />} />
+        <Route path="update-password" element={<UpdatePassword />} />
+      </Route>
+
+      <Route element={<ProtectedRoute />}>
+        <Route path="app" element={<RoleRedirect />} />
+
+        {/* Printable VETFLOW invoices and receipts (the database decides who may read them) */}
+        <Route path="print/invoice/:invoiceId" element={<BillingPrint />} />
+        <Route path="print/invoice/:invoiceId/receipt/:paymentId" element={<BillingPrint />} />
+
+        {/* Pet owner portal */}
+        <Route path="portal" element={<CustomerLayout />}>
+          <Route index element={<CustomerHome />} />
+          <Route path="profile" element={<CustomerProfile />} />
+        </Route>
+      </Route>
+
+      {/* Clinic management portal: staff only */}
+      <Route element={<ProtectedRoute require="staff" />}>
+        <Route path="clinic" element={<ClinicLayout />}>
+          <Route index element={<ClinicDashboard />} />
+          <Route path="staff" element={<ClinicStaff />} />
+          <Route path="settings" element={<ClinicSettings />} />
+          <Route path="subscription" element={<ClinicSubscription />} />
+        </Route>
+      </Route>
+
+      {/* VETFLOW Super Admin: platform operators only */}
+      <Route element={<ProtectedRoute require="admin" />}>
+        <Route path="admin" element={<AdminLayout />}>
+          <Route index element={<AdminClinics />} />
+          <Route path="clinics/:clinicId" element={<ClinicDetail />} />
+          <Route path="billing" element={<AdminBilling />} />
+          <Route path="billing/:invoiceId" element={<InvoiceDetail />} />
+          <Route path="reports" element={<AdminReports />} />
+          <Route path="settings" element={<AdminSettings />} />
+        </Route>
+      </Route>
+
+      <Route path="*" element={<NotFound />} />
+    </Routes>
+  );
+}
