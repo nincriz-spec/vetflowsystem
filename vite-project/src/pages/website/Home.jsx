@@ -1,18 +1,17 @@
 import { Link } from 'react-router-dom';
 
-// Placeholder home page. Phase 2 replaces it with the clinic website template.
+// VETFLOW's front door: clinic staff sign in here. Pet owners use their clinic's website.
 export default function Home() {
   return (
     <section className="hero">
       <div className="container hero-inner">
-        <h1>Clinic management and a pet owner portal, in one place</h1>
+        <h1>The operating system for veterinary clinics</h1>
         <p>
-          VETFLOW runs a veterinary clinic's appointments, patient records, billing and reports,
-          and gives pet owners their own portal for bookings, invoices and receipts.
+          Appointments, clients and patients, medical records and the clinic team, in one place.
+          Pet owners book and see their pets’ records on their clinic’s own website.
         </p>
         <div className="hero-actions">
-          <Link className="btn btn-primary" to="/login">Log in</Link>
-          <Link className="btn" to="/register">I'm a pet owner</Link>
+          <Link className="btn btn-primary" to="/login">Staff log in</Link>
         </div>
       </div>
     </section>

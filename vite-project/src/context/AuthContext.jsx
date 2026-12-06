@@ -65,16 +65,16 @@ export function AuthProvider({ children }) {
       error: accountError,
       refresh: loadAccount,
       signIn: (email, password) => supabase.auth.signInWithPassword({ email, password }),
-      signUp: (email, password, metadata) =>
+      signUp: (email, password, metadata, redirectPath = '/app') =>
         supabase.auth.signUp({
           email,
           password,
-          options: { data: metadata, emailRedirectTo: `${window.location.origin}/app` },
+          options: { data: metadata, emailRedirectTo: `${window.location.origin}${redirectPath}` },
         }),
       signOut: () => supabase.auth.signOut(),
-      sendPasswordReset: (email) =>
+      sendPasswordReset: (email, redirectPath = '/update-password') =>
         supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: `${window.location.origin}/update-password`,
+          redirectTo: `${window.location.origin}${redirectPath}`,
         }),
       updatePassword: (password) => supabase.auth.updateUser({ password }),
     }),

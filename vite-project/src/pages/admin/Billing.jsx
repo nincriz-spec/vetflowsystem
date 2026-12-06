@@ -37,7 +37,7 @@ export default function AdminBilling() {
     setBusy(false);
     if (err) { setError(err.message); return; }
     setNotice(data === 0
-      ? `Every active clinic already has its ${monthLabel(month)} invoice.`
+      ? `No invoices created. Only Active clinics are billed monthly, and any already billed for ${monthLabel(month)} are skipped.`
       : `Created ${data} subscription invoice${data === 1 ? '' : 's'} for ${monthLabel(month)}.`);
     load();
   }

@@ -3,10 +3,11 @@ import { Link, useOutletContext } from 'react-router-dom';
 import Loading from '../../components/Loading.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { supabase } from '../../supabase.js';
-import { greeting, longDate, ROLE_LABELS, STATUS_LABELS } from '../../utils/format.js';
+import { APPT_SELECT, APPT_STATUS, APPT_TONE, SPECIES_LABEL, timeLabel, todayIn } from '../../utils/booking.js';
+import { greeting, longDate, peso, ROLE_LABELS } from '../../utils/format.js';
 
 export default function ClinicDashboard() {
-  const { clinicId, role, canManage } = useOutletContext();
+  const { clinicId, role, canManage, membership } = useOutletContext();
   const { profile } = useAuth();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -14,98 +15,106 @@ export default function ClinicDashboard() {
   useEffect(() => {
     let cancelled = false;
     async function load() {
-      const [clinic, members, activity] = await Promise.all([
-        supabase.from('clinics').select('id, name, phone, address, email, status').eq('id', clinicId).single(),
+      const { data: clinic } = await supabase.from('clinics').select('id, name, phone, address, timezone').eq('id', clinicId).single();
+      const tz = clinic?.timezone ?? 'Asia/Manila';
+      const today = todayIn(tz);
+      const start = new Date(`${today}T00:00:00+08:00`).toISOString();
+      const end = new Date(new Date(start).getTime() + 86400000).toISOString();
+      const bookingStaff = role !== 'assistant';
+      const [todays, requested, web, clients, staff, types, pets, paidToday, open] = await Promise.all([
+        supabase.from('appointments').select(APPT_SELECT).eq('clinic_id', clinicId).in('status', ['confirmed', 'completed', 'no_show'])
+          .gte('start_at', start).lt('start_at', end).order('start_at'),
+        supabase.from('appointments').select('id', { count: 'exact', head: true }).eq('clinic_id', clinicId).eq('status', 'requested'),
+        bookingStaff
+          ? supabase.from('booking_requests').select('id', { count: 'exact', head: true }).eq('clinic_id', clinicId).eq('status', 'new')
+          : Promise.resolve({ count: 0 }),
+        supabase.from('customers').select('id', { count: 'exact', head: true }).eq('clinic_id', clinicId),
         supabase.from('clinic_members').select('id', { count: 'exact', head: true }).eq('clinic_id', clinicId).eq('is_active', true),
-        canManage
-          ? supabase.from('audit_logs').select('id, action, details, created_at').eq('clinic_id', clinicId)
-              .order('created_at', { ascending: false }).limit(6)
-          : Promise.resolve({ data: [] }),
+        supabase.from('appointment_types').select('id', { count: 'exact', head: true }).eq('clinic_id', clinicId).eq('is_active', true),
+        supabase.from('pets').select('id', { count: 'exact', head: true }).eq('clinic_id', clinicId).eq('is_active', true),
+        bookingStaff ? supabase.from('clinic_payments').select('amount').eq('clinic_id', clinicId).eq('paid_on', today).is('voided_at', null) : Promise.resolve({ data: null }),
+        bookingStaff ? supabase.from('clinic_invoice_balances').select('balance').eq('clinic_id', clinicId).in('payment_status', ['unpaid', 'partial', 'overdue']) : Promise.resolve({ data: null }),
       ]);
       if (cancelled) return;
-      const err = clinic.error ?? members.error ?? activity.error;
+      const err = todays.error ?? requested.error ?? clients.error;
       if (err) setError(err.message);
-      setData({ clinic: clinic.data, staffCount: members.count ?? 0, activity: activity.data ?? [] });
+      setData({
+        clinic, tz, todays: todays.data ?? [],
+        requests: (requested.count ?? 0) + (web.count ?? 0),
+        clients: clients.count ?? 0, staff: staff.count ?? 0, types: types.count ?? 0, pets: pets.count ?? 0,
+        collected: paidToday.data ? paidToday.data.reduce((t, r) => t + Number(r.amount), 0) : null,
+        toCollect: open.data ? open.data.reduce((t, r) => t + Number(r.balance), 0) : null,
+      });
     }
     load();
     return () => { cancelled = true; };
-  }, [clinicId, canManage]);
+  }, [clinicId, role]);
 
-  if (!data && !error) return <Loading />;
+  if (!data) return error ? <div className="page"><p className="form-error" role="alert">{error}</p></div> : <Loading />;
 
-  const clinic = data?.clinic;
+  const { clinic, todays = [], tz } = data ?? {};
   const firstName = profile?.full_name?.split(' ')[0];
+  const done = todays.filter((a) => a.status !== 'confirmed').length;
   const steps = [
-    { done: Boolean(clinic?.phone && clinic?.address), label: 'Add the clinic’s phone and address', to: '/clinic/settings', manage: true },
-    { done: (data?.staffCount ?? 0) > 1, label: 'Add your veterinarians and front desk staff', to: '/clinic/staff', manage: true },
-    { done: false, label: 'Customers, pets and appointments', soon: 'Phase 3' },
-    { done: false, label: 'Billing, invoices and receipts', soon: 'Phase 6' },
+    { done: Boolean(clinic?.phone && clinic?.address), label: 'Add the clinic’s phone and address', to: '/clinic/settings' },
+    { done: (data?.staff ?? 0) > 1, label: 'Add your veterinarians and front desk staff', to: '/clinic/staff' },
+    { done: (data?.types ?? 0) > 0, label: 'Check your services, durations and prices', to: '/clinic/services' },
+    { done: (data?.clients ?? 0) > 0, label: 'Add your first client and pet', to: '/clinic/customers' },
   ];
+  const showSteps = canManage && steps.some((s) => !s.done);
 
   return (
     <div className="page">
       <header className="page-header">
         <div>
           <h1>{greeting()}{firstName ? `, ${firstName}` : ''}</h1>
-          <p className="muted">{longDate()} · {clinic?.name} · {ROLE_LABELS[role]}</p>
+          <p className="muted">{longDate()} · {membership.clinic_name} · {ROLE_LABELS[role]}</p>
         </div>
+        {role !== 'assistant' && <Link className="btn btn-primary" to="/clinic/appointments">Open appointments</Link>}
       </header>
 
       {error && <p className="form-error" role="alert">{error}</p>}
 
-      <section className="stat-strip" aria-label="Workspace">
-        <div><span>Workspace</span><strong>{STATUS_LABELS[clinic?.status] ?? '—'}</strong></div>
-        <div><span>Active staff accounts</span><strong>{data?.staffCount ?? 0}</strong></div>
-        <div><span>Appointments today</span><strong className="muted">—</strong><small>Available in Phase 3</small></div>
-        <div><span>Collected today</span><strong className="muted">—</strong><small>Available in Phase 6</small></div>
+      <section className="stat-strip" aria-label="Today">
+        <div><span>Appointments today</span><strong>{todays.length}</strong><small>{done} done · {todays.length - done} to come</small></div>
+        <Link to="/clinic/appointments" className="stat-link"><span>Requests to confirm</span><strong className={data.requests ? 'text-warn' : ''}>{data.requests}</strong><small>From the clinic website</small></Link>
+        <Link to="/clinic/customers" className="stat-link"><span>Clients</span><strong>{data.clients}</strong><small>{data.pets} pets</small></Link>
+        {data.collected != null && <Link to="/clinic/billing" className="stat-link"><span>Collected today</span><strong>{peso(data.collected)}</strong><small>{peso(data.toCollect)} still to collect</small></Link>}
       </section>
 
       <div className="two-col">
-        <section className="panel">
-          <h2>Getting started</h2>
-          <ol className="checklist">
-            {steps.map((s) => (
-              <li key={s.label} className={s.done ? 'done' : ''}>
-                <span className="check-dot" aria-hidden="true">{s.done ? '✓' : ''}</span>
-                <span className="checklist-text">
-                  {s.label}
-                  {s.soon && <small> · coming in {s.soon}</small>}
-                </span>
-                {!s.done && s.to && (canManage || !s.manage) && <Link to={s.to}>Open</Link>}
-              </li>
-            ))}
-          </ol>
+        <section className="panel flush">
+          <div className="panel-head padded"><h2>Today’s schedule</h2><Link to="/clinic/appointments" className="small">Day view</Link></div>
+          {todays.length === 0 ? <p className="empty">No appointments today.</p> : (
+            <ul className="appt-list">
+              {todays.map((a) => (
+                <li key={a.id} className={`appt appt-${a.status}`}>
+                  <div className="appt-time"><strong>{timeLabel(a.start_at, tz)}</strong><span>{a.appointment_types?.name ?? 'Visit'}</span></div>
+                  <div className="appt-main">
+                    <div><strong>{a.pets?.name}</strong> <span className="muted">· {SPECIES_LABEL[a.pets?.species]}</span> {a.status !== 'confirmed' && <span className={`badge badge-${APPT_TONE[a.status]}`}>{APPT_STATUS[a.status]}</span>}</div>
+                    <div className="small muted">{a.customers?.full_name} · {a.vet?.full_name ?? 'No vet assigned'}</div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
-        {canManage && (
+        {showSteps && (
           <section className="panel">
-            <h2>Recent activity</h2>
-            {data.activity.length === 0 ? (
-              <p className="muted">No activity yet.</p>
-            ) : (
-              <ul className="activity">
-                {data.activity.map((a) => (
-                  <li key={a.id}>
-                    <span>{describe(a)}</span>
-                    <time dateTime={a.created_at}>{new Date(a.created_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })}</time>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <h2>Getting started</h2>
+            <ol className="checklist">
+              {steps.map((s) => (
+                <li key={s.label} className={s.done ? 'done' : ''}>
+                  <span className="check-dot" aria-hidden="true">{s.done ? '✓' : ''}</span>
+                  <span className="checklist-text">{s.label}</span>
+                  {!s.done && <Link to={s.to}>Open</Link>}
+                </li>
+              ))}
+            </ol>
           </section>
         )}
       </div>
     </div>
   );
-}
-
-function describe({ action, details }) {
-  switch (action) {
-    case 'clinic.created': return 'Clinic workspace created';
-    case 'clinic.updated': return 'Clinic details updated';
-    case 'clinic.status_changed': return `Workspace status set to ${STATUS_LABELS[details?.status] ?? details?.status}`;
-    case 'member.added': return `${details?.email} added as ${ROLE_LABELS[details?.role] ?? details?.role}`;
-    case 'member.updated': return `Staff access changed for ${details?.email ?? 'a member'}`;
-    default: return action;
-  }
 }

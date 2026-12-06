@@ -111,7 +111,7 @@ The app never decides on its own who sees what: the database does.
 - Only you (platform admins) can create invoices, record payments or void anything. Clinic owners and administrators can read only their own clinic's VETFLOW invoices and receipts, and can still do so while their clinic is suspended. Vets, other staff and pet owners can't see them.
 
 ### Tested before handover
-Both migrations were run against PostgreSQL 16, using a stand-in for Supabase's `auth` schema. The billing migration passed 49 further checks, including numbering, overpayment, voids, overdue status, monthly invoices without duplicates, and clinic isolation. The foundation migration passed 47 checks, including:
+The first two migrations were run against PostgreSQL 16, using a stand-in for Supabase's `auth` schema. The billing migration passed 49 further checks, including numbering, overpayment, voids, overdue status, monthly invoices without duplicates, and clinic isolation. The foundation migration passed 47 checks, including:
 - clinic A's staff cannot see, edit or add anything in clinic B;
 - vets cannot manage staff or read subscriptions and the audit log;
 - the last owner cannot be removed;
@@ -126,5 +126,25 @@ The React code was compiled to check every file and import. It was **not** run a
 - New database changes go in a **new** migration file. Never edit one that has already run.
 - Keep the secret / service_role key out of the app and out of Git.
 
-## Next: Phase 2
-The public clinic website: home, about, services, veterinarians and contact pages, and an appointment request form connected to VETFLOW.
+## Who uses what
+
+- **VETFLOW** (this app) is for **clinic staff only**, plus you as Super Admin.
+- **Pet owners** use their clinic's **website** (the separate clinic-website project): they register, add pets, book, and see their pets' records and medicine reminders. The website reads and writes the same database, so whatever staff record here shows up there.
+
+## Clinic staff features
+
+Database files to run once in the Supabase SQL Editor, in order (skip the ones already run):
+`20261207000001_owners_pets_bookings.sql`, then `20261208000001_pet_health.sql`, then `20261209000001_records_billing.sql`.
+
+- **Appointments**: requests from the clinic website, with Confirm (choose time and vet), Decline, Reschedule, Completed, No-show and Cancel. One vet can't be booked twice for the same time.
+- **Clients & pets**: search, add clients and pets, see each client's visits, and book for them.
+- **Pet record** (open a pet): details and allergies, **conditions**, **medicines** with dose times and course length, which doses the owner ticked off today, and visits. Only veterinarians, admins and the clinic owner can add conditions and prescribe; the database enforces it. The owner is notified when a medicine is prescribed.
+- **Medical records** (in the pet record): consultations with symptoms, examination, weight and temperature, diagnosis, treatment plan and follow-up. A consultation is a draft until a vet finalises it; then it is locked and the owner sees the summary on the website. Vaccinations and deworming with next due dates, lab results with PDF or image attachments (stored privately in Supabase Storage), and prescriptions linked to the consultation.
+- **Billing**: invoices with consultation, treatment, medicine and service lines, discounts, due dates; full or partial payments (cash, GCash, Maya, card, bank transfer); numbered official receipts; void with a reason (owner or admin only); print or save as PDF. Each client's balance shows on their page, and the dashboard shows money collected today. Clients see their invoices and receipts on the website.
+- **Services**: what can be booked, minutes, starting price, and whether clients can request it online.
+- **Clinic settings**: details, time zone, and a note shown on the website's booking page.
+
+Checked before handover: 77 records-and-billing tests (vets-only diagnosis, locked final consultations, private files, invoice totals, partial payments, voids), 46 health-record tests and 77 booking tests (clinic isolation, owners seeing only their own pets, vets-only prescribing, dose tick-offs), with the foundation (47) and billing (49) tests still passing.
+
+## Next
+Reminders by email, inventory, staff attendance, schedules and leave, and reports.

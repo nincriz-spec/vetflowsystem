@@ -1,37 +1,14 @@
-import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
-import { greeting } from '../../utils/format.js';
 
+/** Someone signed in who is not clinic staff or the platform owner. */
 export default function CustomerHome() {
-  const { profile } = useAuth();
-  const firstName = profile?.full_name?.split(' ')[0];
-  const missingPhone = !profile?.phone;
-
+  const { signOut } = useAuth();
   return (
     <div className="owner-page">
-      <h1>{greeting()}{firstName ? `, ${firstName}` : ''}</h1>
-
-      {missingPhone && (
-        <Link to="/portal/profile" className="callout">
-          <strong>Add your mobile number</strong>
-          <span>Your clinic uses it to confirm appointments.</span>
-        </Link>
-      )}
-
       <section className="panel">
-        <h2>Your pets</h2>
-        <p className="muted">
-          Soon you'll register your pets here, request appointments, and see vaccinations,
-          invoices and receipts from your clinic.
-        </p>
-      </section>
-
-      <section className="panel">
-        <h2>Your privacy</h2>
-        <p className="muted">
-          Only you can see your account. Your clinic sees the details it needs to care for your pets,
-          and you only see records your clinic has released to you.
-        </p>
+        <h1>VETFLOW is for clinic staff</h1>
+        <p className="muted">This account isn’t part of a clinic team. Pet owners log in on their vet clinic’s website. If you work at a clinic, ask the clinic owner to add you under Staff.</p>
+        <button type="button" className="btn" onClick={signOut}>Sign out</button>
       </section>
     </div>
   );

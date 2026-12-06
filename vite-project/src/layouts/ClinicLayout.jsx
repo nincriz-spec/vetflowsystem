@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { supabase } from '../supabase.js';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import Logo from '../components/Logo.jsx';
@@ -30,6 +31,23 @@ export default function ClinicLayout() {
     try { localStorage.setItem(STORAGE_KEY, membership.clinic_id); } catch { /* private mode */ }
   }, [membership]);
 
+  // Requests waiting, shown as a count in the menu.
+  const [pending, setPending] = useState(0);
+  useEffect(() => {
+    if (!membership || !OPEN.includes(membership.clinic_status) || membership.role === 'assistant') return undefined;
+    let off = false;
+    const count = async () => {
+      const [a, w] = await Promise.all([
+        supabase.from('appointments').select('id', { count: 'exact', head: true }).eq('clinic_id', membership.clinic_id).eq('status', 'requested'),
+        supabase.from('booking_requests').select('id', { count: 'exact', head: true }).eq('clinic_id', membership.clinic_id).eq('status', 'new'),
+      ]);
+      if (!off) setPending((a.count ?? 0) + (w.count ?? 0));
+    };
+    count();
+    const t = setInterval(count, 60000);
+    return () => { off = true; clearInterval(t); };
+  }, [membership, location.pathname]);
+
   const isOpen = OPEN.includes(membership.clinic_status);
   const canManage = ['owner', 'admin'].includes(membership.role);
   const context = { membership, clinicId: membership.clinic_id, role: membership.role, canManage };
@@ -57,11 +75,12 @@ export default function ClinicLayout() {
         </div>
 
         <NavLink end to="/clinic" className={link}><Icon name="dashboard" />Dashboard</NavLink>
-        <span className="side-link soon" title="Phase 3"><Icon name="calendar" />Appointments</span>
-        <span className="side-link soon" title="Phase 3"><Icon name="people" />Patients &amp; owners</span>
-        <span className="side-link soon" title="Phase 6"><Icon name="receipt" />Billing</span>
+        <NavLink to="/clinic/appointments" className={link}><Icon name="calendar" />Appointments{pending > 0 && <span className="nav-count">{pending}</span>}</NavLink>
+        <NavLink to="/clinic/customers" className={link}><Icon name="heart" />Clients &amp; pets</NavLink>
+        {membership.role !== 'assistant' && <NavLink to="/clinic/billing" className={link}><Icon name="receipt" />Billing</NavLink>}
         <span className="side-link soon" title="Phase 8"><Icon name="chart" />Reports</span>
         {canManage && <NavLink to="/clinic/staff" className={link}><Icon name="people" />Staff</NavLink>}
+        {canManage && <NavLink to="/clinic/services" className={link}><Icon name="box" />Services</NavLink>}
         {canManage && <NavLink to="/clinic/settings" className={link}><Icon name="settings" />Clinic settings</NavLink>}
         {canManage && <NavLink to="/clinic/subscription" className={link}><Icon name="shield" />VETFLOW subscription</NavLink>}
 

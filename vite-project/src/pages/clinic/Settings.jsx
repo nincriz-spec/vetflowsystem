@@ -4,7 +4,7 @@ import Loading from '../../components/Loading.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { supabase } from '../../supabase.js';
 
-const FIELDS = ['name', 'email', 'phone', 'address', 'timezone'];
+const FIELDS = ['name', 'email', 'phone', 'address', 'timezone', 'booking_note', 'invoice_prefix', 'receipt_prefix', 'tin', 'invoice_footer'];
 
 export default function ClinicSettings() {
   const { clinicId, canManage } = useOutletContext();
@@ -34,6 +34,9 @@ export default function ClinicSettings() {
     const changes = Object.fromEntries(FIELDS.map((f) => [f, form[f].trim() || null]));
     changes.name = form.name.trim();
     changes.timezone = changes.timezone || 'Asia/Manila';
+    changes.invoice_prefix = changes.invoice_prefix || 'INV';
+    changes.receipt_prefix = changes.receipt_prefix || 'OR';
+    if (changes.invoice_prefix.length < 2 || changes.receipt_prefix.length < 2) { setBusy(false); setError('Number prefixes need 2 to 8 letters or digits.'); return; }
     const { error: err } = await supabase.from('clinics').update(changes).eq('id', clinicId);
     if (!err) {
       await supabase.rpc('log_event', { p_clinic_id: clinicId, p_action: 'clinic.updated', p_entity_type: 'clinic', p_entity_id: clinicId });
@@ -65,6 +68,16 @@ export default function ClinicSettings() {
             <option value="Asia/Singapore">Singapore (Asia/Singapore)</option>
           </select>
         </label>
+        <h2 className="form-section">Clinic website</h2>
+        <label className="field"><span>Note shown on the website’s booking page <em>(optional)</em></span><input value={form.booking_note} onChange={set('booking_note')} maxLength={500} placeholder="For emergencies, call 0917 555 0142 instead." /></label>
+        <h2 className="form-section">Invoices and receipts</h2>
+        <div className="field-row">
+          <label className="field"><span>Invoice number prefix</span><input value={form.invoice_prefix} onChange={(e) => setForm({ ...form, invoice_prefix: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) })} placeholder="INV" /></label>
+          <label className="field"><span>Receipt number prefix</span><input value={form.receipt_prefix} onChange={(e) => setForm({ ...form, receipt_prefix: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) })} placeholder="OR" /></label>
+          <label className="field"><span>TIN <em>(optional)</em></span><input value={form.tin} onChange={set('tin')} maxLength={30} /></label>
+        </div>
+        <label className="field"><span>Footer printed on invoices and receipts <em>(optional)</em></span><input value={form.invoice_footer} onChange={set('invoice_footer')} maxLength={500} placeholder="Thank you! GCash 0917 555 0142 · BDO 0012-3456-7890" /></label>
+        <p className="muted small">Numbers look like {(form.invoice_prefix || 'INV')}-{new Date().getFullYear()}-00001 and restart each year.</p>
         {error && <p className="form-error" role="alert">{error}</p>}
         {saved && <p className="form-success" role="status">Saved.</p>}
         <div><button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button></div>

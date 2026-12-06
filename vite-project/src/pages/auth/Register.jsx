@@ -56,7 +56,7 @@ export default function Register() {
   return (
     <>
       <h1>Create your account</h1>
-      <p className="muted">For pet owners. Clinic staff accounts are added by the clinic.</p>
+      <p className="muted">For clinic staff. After you sign up, your clinic owner adds you under Staff.</p>
       <form className="form" onSubmit={submit} noValidate>
         <label className="field">
           <span>Full name</span>

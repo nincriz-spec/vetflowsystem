@@ -6,7 +6,6 @@ import { homePathFor, useAuth } from './context/AuthContext.jsx';
 import WebsiteLayout from './layouts/WebsiteLayout.jsx';
 import AuthLayout from './layouts/AuthLayout.jsx';
 import ClinicLayout from './layouts/ClinicLayout.jsx';
-import CustomerLayout from './layouts/CustomerLayout.jsx';
 import AdminLayout from './layouts/AdminLayout.jsx';
 
 import Home from './pages/website/Home.jsx';
@@ -18,8 +17,15 @@ import ClinicDashboard from './pages/clinic/Dashboard.jsx';
 import ClinicStaff from './pages/clinic/Staff.jsx';
 import ClinicSettings from './pages/clinic/Settings.jsx';
 import ClinicSubscription from './pages/clinic/Subscription.jsx';
+import ClinicAppointments from './pages/clinic/Appointments.jsx';
+import ClinicCustomers from './pages/clinic/Customers.jsx';
+import CustomerDetail from './pages/clinic/CustomerDetail.jsx';
+import ClinicServices from './pages/clinic/Services.jsx';
+import ClinicPetDetail from './pages/clinic/PetDetail.jsx';
+import ClinicBilling from './pages/clinic/ClinicBilling.jsx';
+import ClinicInvoice from './pages/clinic/ClinicInvoice.jsx';
+import ClinicBillingPrint from './pages/ClinicBillingPrint.jsx';
 import CustomerHome from './pages/customer/Home.jsx';
-import CustomerProfile from './pages/customer/Profile.jsx';
 import AdminClinics from './pages/admin/Clinics.jsx';
 import ClinicDetail from './pages/admin/ClinicDetail.jsx';
 import AdminBilling from './pages/admin/Billing.jsx';
@@ -29,7 +35,7 @@ import AdminSettings from './pages/admin/Settings.jsx';
 import BillingPrint from './pages/BillingPrint.jsx';
 import NotFound from './pages/NotFound.jsx';
 
-// Sends a signed-in person to the portal they belong in.
+// Sends a signed-in person to the area they belong in.
 function RoleRedirect() {
   const auth = useAuth();
   if (auth.loading) return <Loading />;
@@ -58,12 +64,11 @@ export default function App() {
         {/* Printable VETFLOW invoices and receipts (the database decides who may read them) */}
         <Route path="print/invoice/:invoiceId" element={<BillingPrint />} />
         <Route path="print/invoice/:invoiceId/receipt/:paymentId" element={<BillingPrint />} />
+        <Route path="print/clinic-invoice/:invoiceId" element={<ClinicBillingPrint />} />
+        <Route path="print/clinic-invoice/:invoiceId/receipt/:paymentId" element={<ClinicBillingPrint />} />
 
-        {/* Pet owner portal */}
-        <Route path="portal" element={<CustomerLayout />}>
-          <Route index element={<CustomerHome />} />
-          <Route path="profile" element={<CustomerProfile />} />
-        </Route>
+        {/* Signed in but not clinic staff: VETFLOW is staff-only */}
+        <Route path="portal" element={<CustomerHome />} />
       </Route>
 
       {/* Clinic management portal: staff only */}
@@ -73,6 +78,13 @@ export default function App() {
           <Route path="staff" element={<ClinicStaff />} />
           <Route path="settings" element={<ClinicSettings />} />
           <Route path="subscription" element={<ClinicSubscription />} />
+          <Route path="appointments" element={<ClinicAppointments />} />
+          <Route path="customers" element={<ClinicCustomers />} />
+          <Route path="customers/:customerId" element={<CustomerDetail />} />
+          <Route path="pets/:petId" element={<ClinicPetDetail />} />
+          <Route path="billing" element={<ClinicBilling />} />
+          <Route path="billing/:invoiceId" element={<ClinicInvoice />} />
+          <Route path="services" element={<ClinicServices />} />
         </Route>
       </Route>
 
@@ -87,6 +99,7 @@ export default function App() {
           <Route path="settings" element={<AdminSettings />} />
         </Route>
       </Route>
+
 
       <Route path="*" element={<NotFound />} />
     </Routes>

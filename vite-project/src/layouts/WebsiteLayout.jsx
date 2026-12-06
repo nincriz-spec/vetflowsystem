@@ -11,7 +11,7 @@ export default function WebsiteLayout() {
           <Link to="/" className="site-brand"><Logo size={34} title="VETFLOW" /></Link>
           <nav aria-label="Main" className="site-nav">
             {user ? (
-              <Link className="btn btn-primary" to="/app">Open my portal</Link>
+              <Link className="btn btn-primary" to="/app">Open VETFLOW</Link>
             ) : (
               <>
                 <Link className="btn" to="/login">Log in</Link>

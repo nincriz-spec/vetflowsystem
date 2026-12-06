@@ -31,7 +31,7 @@ export default function Login() {
   return (
     <>
       <h1>Log in</h1>
-      <p className="muted">Clinic staff and pet owners use the same login.</p>
+      <p className="muted">For clinic staff. Pet owners log in on their clinic’s website.</p>
       <form className="form" onSubmit={submit} noValidate>
         <label className="field">
           <span>Email</span>
@@ -46,7 +46,7 @@ export default function Login() {
       </form>
       <div className="auth-links">
         <Link to="/forgot-password">Forgot your password?</Link>
-        <span>New pet owner? <Link to="/register">Create an account</Link></span>
+        <span>New to the team? <Link to="/register">Create your account</Link></span>
       </div>
     </>
   );
