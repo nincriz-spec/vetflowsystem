@@ -27,6 +27,7 @@ export default function ClinicReminders() {
     const { data, error: err } = await supabase.rpc('clinic_reminders_due', { p_clinic_id: clinicId, p_days: Number(days) });
     if (err) setError(err.message);
     setRows(data ?? []);
+    window.dispatchEvent(new Event('vetflow:counts'));
   }, [clinicId, days]);
   useEffect(() => { load(); }, [load]);
 

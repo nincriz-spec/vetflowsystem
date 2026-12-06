@@ -134,7 +134,7 @@ The React code was compiled to check every file and import. It was **not** run a
 ## Clinic staff features
 
 Database files to run once in the Supabase SQL Editor, in order (skip the ones already run):
-`20261207000001_owners_pets_bookings.sql`, then `20261208000001_pet_health.sql`, then `20261209000001_records_billing.sql`, then `20261210000001_reminders.sql`.
+`20261207000001_owners_pets_bookings.sql`, then `20261208000001_pet_health.sql`, then `20261209000001_records_billing.sql`, then `20261210000001_reminders.sql`, then `20261211000001_inventory.sql`, then `20261211000002_inventory_fix.sql`.
 
 - **Appointments**: requests from the clinic website, with Confirm (choose time and vet), Decline, Reschedule, Completed, No-show and Cancel. One vet can't be booked twice for the same time.
 - **Clients & pets**: search, add clients and pets, see each client's visits, and book for them.
@@ -142,10 +142,11 @@ Database files to run once in the Supabase SQL Editor, in order (skip the ones a
 - **Medical records** (in the pet record): consultations with symptoms, examination, weight and temperature, diagnosis, treatment plan and follow-up. A consultation is a draft until a vet finalises it; then it is locked and the owner sees the summary on the website. Vaccinations and deworming with next due dates, lab results with PDF or image attachments (stored privately in Supabase Storage), and prescriptions linked to the consultation.
 - **Billing**: invoices with consultation, treatment, medicine and service lines, discounts, due dates; full or partial payments (cash, GCash, Maya, card, bank transfer); numbered official receipts; void with a reason (owner or admin only); print or save as PDF. Each client's balance shows on their page, and the dashboard shows money collected today. Clients see their invoices and receipts on the website.
 - **Reminders**: one list of who to contact: vaccines and deworming due or overdue, follow-ups the vet asked for that aren't booked yet, and appointments today and tomorrow. Call or text from the list, mark it contacted (with a note), send it to the client's website account, or dismiss it. The menu and dashboard show how many are waiting. Clients also see what's coming up for their pets on the website. Automatic email reminders come later.
+- **Inventory**: medicines, vaccines and supplies kept in batches with expiry dates. Receive deliveries from suppliers; stock goes out when used or when it's put on a client invoice (oldest expiry first, never an expired batch); voiding the invoice puts it back. Low-stock, expiring (60 days) and expired alerts on the Inventory page, the menu and the dashboard. Owners and admins correct counts after a stock take; expired stock is written off. Every change is kept in the item's history and in the **Stock log**, which shows where each item went (for example “Amoxicilin −5 → Muning (petra) · INV-2026-00003”) and who recorded it. Invoices pick the pet automatically when the client has one, and “Use stock” asks which pet it was for.
 - **Services**: what can be booked, minutes, starting price, and whether clients can request it online.
 - **Clinic settings**: details, time zone, and a note shown on the website's booking page.
 
-Checked before handover: 77 records-and-billing tests (vets-only diagnosis, locked final consultations, private files, invoice totals, partial payments, voids), 46 health-record tests and 77 booking tests (clinic isolation, owners seeing only their own pets, vets-only prescribing, dose tick-offs), with the foundation (47) and billing (49) tests still passing.
+Checked before handover: 35 inventory tests, 24 reminder tests, 77 records-and-billing tests (vets-only diagnosis, locked final consultations, private files, invoice totals, partial payments, voids), 46 health-record tests and 77 booking tests (clinic isolation, owners seeing only their own pets, vets-only prescribing, dose tick-offs), with the foundation (47) and billing (49) tests still passing.
 
 ## Next
-Automatic email reminders, inventory, staff attendance, schedules and leave, and reports.
+Automatic email reminders, staff attendance, schedules and leave, and reports.

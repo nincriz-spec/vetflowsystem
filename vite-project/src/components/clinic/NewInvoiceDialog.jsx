@@ -15,6 +15,7 @@ export default function NewInvoiceDialog({ clinicId, preset = {}, onClose, onDon
   const [matches, setMatches] = useState([]);
   const [pets, setPets] = useState([]);
   const [services, setServices] = useState([]);
+  const [stock, setStock] = useState([]);
   const [petId, setPetId] = useState(preset.petId ?? '');
   const [lines, setLines] = useState(preset.lines?.length ? preset.lines : [blankLine()]);
   const [discount, setDiscount] = useState('');
@@ -27,6 +28,8 @@ export default function NewInvoiceDialog({ clinicId, preset = {}, onClose, onDon
   useEffect(() => {
     supabase.from('appointment_types').select('id, name, price').eq('clinic_id', clinicId).eq('is_active', true).order('position')
       .then(({ data }) => setServices(data ?? []));
+    supabase.from('inventory_levels').select('id, name, unit, sell_price, usable, category').eq('clinic_id', clinicId).eq('is_active', true).gt('usable', 0).order('name')
+      .then(({ data }) => setStock(data ?? []));
     if (preset.customerId) {
       supabase.from('customers').select('id, full_name, phone').eq('id', preset.customerId).maybeSingle().then(({ data }) => setCustomer(data));
     }
@@ -46,18 +49,41 @@ export default function NewInvoiceDialog({ clinicId, preset = {}, onClose, onDon
   useEffect(() => {
     if (!customer) { setPets([]); return; }
     supabase.from('pets').select('id, name').eq('customer_id', customer.id).eq('is_active', true).order('name')
-      .then(({ data }) => setPets(data ?? []));
+      .then(({ data }) => {
+        setPets(data ?? []);
+        if (data?.length === 1) setPetId((cur) => cur || data[0].id);
+      });
   }, [customer]);
 
   const subtotal = useMemo(() => lines.reduce((s, l) => s + (Number(l.quantity) || 0) * (Number(l.unit_price) || 0), 0), [lines]);
   const total = Math.max(0, subtotal - (Number(discount) || 0));
-  const setLine = (i, k) => (e) => setLines(lines.map((l, j) => (j === i ? { ...l, [k]: e.target.value } : l)));
+  const setLine = (i, k) => (e) => setLines(lines.map((l, j) => {
+    if (j !== i) return l;
+    const next = { ...l, [k]: e.target.value };
+    if (k === 'description') {
+      // Typing a stock item's name links the line to inventory.
+      const it = stock.find((x) => x.name.trim().toLowerCase() === e.target.value.trim().toLowerCase());
+      next.item_id = it ? it.id : '';
+      if (it && next.unit_price === '' && it.sell_price != null) next.unit_price = String(it.sell_price);
+      if (it && next.kind === 'service') next.kind = it.category === 'medicine' || it.category === 'vaccine' ? 'medicine' : 'service';
+    }
+    return next;
+  }));
 
   function addService(e) {
     const s = services.find((x) => x.id === e.target.value);
     e.target.value = '';
     if (!s) return;
     const line = { kind: /consult/i.test(s.name) ? 'consultation' : 'service', description: s.name, quantity: '1', unit_price: s.price == null ? '' : String(s.price) };
+    const empty = lines.findIndex((l) => !l.description && !l.unit_price);
+    setLines(empty >= 0 ? lines.map((l, j) => (j === empty ? line : l)) : [...lines, line]);
+  }
+
+  function addStock(e) {
+    const it = stock.find((x) => x.id === e.target.value);
+    e.target.value = '';
+    if (!it) return;
+    const line = { kind: it.category === 'medicine' || it.category === 'vaccine' ? 'medicine' : 'service', description: it.name, quantity: '1', unit_price: it.sell_price == null ? '' : String(it.sell_price), item_id: it.id };
     const empty = lines.findIndex((l) => !l.description && !l.unit_price);
     setLines(empty >= 0 ? lines.map((l, j) => (j === empty ? line : l)) : [...lines, line]);
   }
@@ -71,12 +97,14 @@ export default function NewInvoiceDialog({ clinicId, preset = {}, onClose, onDon
       if (!l.description.trim()) { setError('Every charge needs a description.'); return; }
       if (!(Number(l.quantity) > 0)) { setError(`Check the quantity for “${l.description}”.`); return; }
       if (l.unit_price === '' || Number(l.unit_price) < 0) { setError(`Enter a price for “${l.description}”.`); return; }
+      const st = l.item_id && stock.find((x) => x.id === l.item_id);
+      if (st && Number(l.quantity) > Number(st.usable)) { setError(`Only ${Number(st.usable)} ${st.unit} of ${st.name} in stock.`); return; }
     }
     if ((Number(discount) || 0) > subtotal) { setError('The discount is more than the charges.'); return; }
     setBusy(true); setError('');
     const { data, error: err } = await supabase.rpc('create_clinic_invoice', {
       p_clinic_id: clinicId, p_customer_id: customer.id,
-      p_items: items.map((l) => ({ kind: l.kind, description: l.description.trim(), quantity: Number(l.quantity), unit_price: Number(l.unit_price) })),
+      p_items: items.map((l) => ({ kind: l.kind, description: l.description.trim(), quantity: Number(l.quantity), unit_price: Number(l.unit_price), item_id: l.item_id || null })),
       p_pet_id: petId || null, p_consultation_id: preset.consultationId ?? null,
       p_discount: Number(discount) || 0, p_discount_note: discountNote.trim() || null,
       p_notes: notes.trim() || null, p_due_days: Number(dueDays),
@@ -95,7 +123,7 @@ export default function NewInvoiceDialog({ clinicId, preset = {}, onClose, onDon
                 {!preset.customerId && <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setCustomer(null); setPetId(''); }}>Change</button>}
               </div>
             </div>
-            <label className="field"><span>Pet <em>(optional)</em></span>
+            <label className="field"><span>Pet <em>(so stock shows who it was for)</em></span>
               <select value={petId} onChange={(e) => setPetId(e.target.value)}>
                 <option value="">—</option>{pets.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
@@ -112,12 +140,13 @@ export default function NewInvoiceDialog({ clinicId, preset = {}, onClose, onDon
 
         <fieldset className="fieldset">
           <legend>Charges</legend>
+          <datalist id="stock-names">{stock.map((it) => <option key={it.id} value={it.name}>{`${Number(it.usable)} ${it.unit} in stock`}</option>)}</datalist>
           <div className="lines">
             <div className="line line-head" aria-hidden="true"><span>Type</span><span>Description</span><span>Qty</span><span>Price (₱)</span><span className="num">Amount</span><span /></div>
             {lines.map((l, i) => (
               <div key={i} className="line">
                 <select aria-label="Type" value={l.kind} onChange={setLine(i, 'kind')}>{Object.entries(CHARGE_KINDS).map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
-                <input aria-label="Description" value={l.description} onChange={setLine(i, 'description')} placeholder="Consultation, Amoxicillin 250 mg…" />
+                <span className="desc-cell"><input aria-label="Description" list="stock-names" value={l.description} onChange={setLine(i, 'description')} placeholder="Consultation, Amoxicillin 250 mg…" />{l.item_id && <small className="from-stock">from stock</small>}</span>
                 <input aria-label="Quantity" type="number" min="0.01" step="0.01" value={l.quantity} onChange={setLine(i, 'quantity')} />
                 <input aria-label="Price" type="number" min="0" step="0.01" value={l.unit_price} onChange={setLine(i, 'unit_price')} />
                 <span className="num">{peso((Number(l.quantity) || 0) * (Number(l.unit_price) || 0))}</span>
@@ -127,6 +156,12 @@ export default function NewInvoiceDialog({ clinicId, preset = {}, onClose, onDon
           </div>
           <div className="actions">
             <button type="button" className="btn btn-sm" onClick={() => setLines([...lines, blankLine()])}>Add a line</button>
+            {stock.length > 0 && (
+              <select className="btn-sm add-service" defaultValue="" onChange={addStock} aria-label="Add from stock">
+                <option value="" disabled>Add from stock…</option>
+                {stock.map((it) => <option key={it.id} value={it.id}>{it.name} · {Number(it.usable)} {it.unit}{it.sell_price != null ? ` · ${peso(it.sell_price)}` : ''}</option>)}
+              </select>
+            )}
             {services.length > 0 && (
               <select className="btn-sm add-service" defaultValue="" onChange={addService} aria-label="Add a service">
                 <option value="" disabled>Add a service…</option>
@@ -152,7 +187,7 @@ export default function NewInvoiceDialog({ clinicId, preset = {}, onClose, onDon
           {Number(discount) > 0 && <><dt>Discount</dt><dd>−{peso(discount)}</dd></>}
           <dt className="strong">Total</dt><dd className="strong">{peso(total)}</dd>
         </dl>
-        <p className="muted small">The client sees this invoice in their account on your website.</p>
+        <p className="muted small">The client sees this invoice in their account on your website. Lines added from stock are taken out of inventory.</p>
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="actions end">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>

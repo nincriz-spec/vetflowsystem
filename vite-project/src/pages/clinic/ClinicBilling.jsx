@@ -4,6 +4,7 @@ import { docDate, PAY_STATUS, PAY_TONE, peso } from '../../components/ClinicBill
 import NewInvoiceDialog from '../../components/clinic/NewInvoiceDialog.jsx';
 import Icon from '../../components/Icon.jsx';
 import Loading from '../../components/Loading.jsx';
+import useRefreshOnFocus from '../../hooks/useRefreshOnFocus.js';
 import { supabase } from '../../supabase.js';
 import { todayIn } from '../../utils/booking.js';
 
@@ -32,6 +33,7 @@ export default function ClinicBilling() {
   }, [clinicId, filter, q]);
 
   useEffect(() => { const t = setTimeout(load, 150); return () => clearTimeout(t); }, [load]);
+  useRefreshOnFocus(load);
 
   useEffect(() => {
     const today = todayIn();

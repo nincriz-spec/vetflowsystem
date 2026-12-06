@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
 import { ClinicInvoiceDoc, docDate, loadClinicInvoice, METHODS, peso } from '../../components/ClinicBillingDocs.jsx';
 import Loading from '../../components/Loading.jsx';
+import useRefreshOnFocus from '../../hooks/useRefreshOnFocus.js';
 import Modal from '../../components/Modal.jsx';
 import { supabase } from '../../supabase.js';
 import { todayIn } from '../../utils/booking.js';
@@ -17,6 +18,7 @@ export default function ClinicInvoice() {
 
   const load = useCallback(async () => setD(await loadClinicInvoice(supabase, invoiceId)), [invoiceId]);
   useEffect(() => { load(); }, [load]);
+  useRefreshOnFocus(load);
 
   if (!d) return <Loading />;
   if (d.error) return <div className="page"><h1>Invoice not found</h1><Link to="/clinic/billing">Back to billing</Link></div>;

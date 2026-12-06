@@ -34,6 +34,14 @@ export default function ClinicLayout() {
   // Requests waiting and reminders not yet handled, shown as counts in the menu.
   const [pending, setPending] = useState(0);
   const [dueCount, setDueCount] = useState(0);
+  const [stockAlerts, setStockAlerts] = useState(0);
+  const [tick, setTick] = useState(0);
+  // Pages tell the menu to refresh its counts after a change.
+  useEffect(() => {
+    const bump = () => setTick((t) => t + 1);
+    window.addEventListener('vetflow:counts', bump);
+    return () => window.removeEventListener('vetflow:counts', bump);
+  }, []);
   useEffect(() => {
     if (!membership || !OPEN.includes(membership.clinic_status) || membership.role === 'assistant') return undefined;
     let off = false;
@@ -45,11 +53,13 @@ export default function ClinicLayout() {
       if (!off) setPending((a.count ?? 0) + (w.count ?? 0));
       const r = await supabase.rpc('clinic_reminders_due', { p_clinic_id: membership.clinic_id, p_days: 7 });
       if (!off) setDueCount((r.data ?? []).filter((x) => !x.last_action).length);
+      const inv = await supabase.from('inventory_levels').select('id', { count: 'exact', head: true }).eq('clinic_id', membership.clinic_id).eq('is_active', true).or('low_stock.eq.true,expired.gt.0');
+      if (!off) setStockAlerts(inv.count ?? 0);
     };
     count();
     const t = setInterval(count, 60000);
     return () => { off = true; clearInterval(t); };
-  }, [membership, location.pathname]);
+  }, [membership, location.pathname, tick]);
 
   const isOpen = OPEN.includes(membership.clinic_status);
   const canManage = ['owner', 'admin'].includes(membership.role);
@@ -82,9 +92,10 @@ export default function ClinicLayout() {
         <NavLink to="/clinic/customers" className={link}><Icon name="heart" />Clients &amp; pets</NavLink>
         <NavLink to="/clinic/reminders" className={link}><Icon name="clock" />Reminders{dueCount > 0 && <span className="nav-count">{dueCount}</span>}</NavLink>
         {membership.role !== 'assistant' && <NavLink to="/clinic/billing" className={link}><Icon name="receipt" />Billing</NavLink>}
+        <NavLink to="/clinic/inventory" className={link}><Icon name="box" />Inventory{stockAlerts > 0 && <span className="nav-count">{stockAlerts}</span>}</NavLink>
         <span className="side-link soon" title="Phase 8"><Icon name="chart" />Reports</span>
         {canManage && <NavLink to="/clinic/staff" className={link}><Icon name="people" />Staff</NavLink>}
-        {canManage && <NavLink to="/clinic/services" className={link}><Icon name="box" />Services</NavLink>}
+        {canManage && <NavLink to="/clinic/services" className={link}><Icon name="calendar" />Services</NavLink>}
         {canManage && <NavLink to="/clinic/settings" className={link}><Icon name="settings" />Clinic settings</NavLink>}
         {canManage && <NavLink to="/clinic/subscription" className={link}><Icon name="shield" />VETFLOW subscription</NavLink>}
 
