@@ -21,7 +21,7 @@ export default function ClinicDashboard() {
       const start = new Date(`${today}T00:00:00+08:00`).toISOString();
       const end = new Date(new Date(start).getTime() + 86400000).toISOString();
       const bookingStaff = role !== 'assistant';
-      const [todays, requested, web, clients, staff, types, pets, paidToday, open] = await Promise.all([
+      const [todays, requested, web, clients, staff, types, pets, paidToday, open, rem] = await Promise.all([
         supabase.from('appointments').select(APPT_SELECT).eq('clinic_id', clinicId).in('status', ['confirmed', 'completed', 'no_show'])
           .gte('start_at', start).lt('start_at', end).order('start_at'),
         supabase.from('appointments').select('id', { count: 'exact', head: true }).eq('clinic_id', clinicId).eq('status', 'requested'),
@@ -34,6 +34,7 @@ export default function ClinicDashboard() {
         supabase.from('pets').select('id', { count: 'exact', head: true }).eq('clinic_id', clinicId).eq('is_active', true),
         bookingStaff ? supabase.from('clinic_payments').select('amount').eq('clinic_id', clinicId).eq('paid_on', today).is('voided_at', null) : Promise.resolve({ data: null }),
         bookingStaff ? supabase.from('clinic_invoice_balances').select('balance').eq('clinic_id', clinicId).in('payment_status', ['unpaid', 'partial', 'overdue']) : Promise.resolve({ data: null }),
+        supabase.rpc('clinic_reminders_due', { p_clinic_id: clinicId, p_days: 7 }),
       ]);
       if (cancelled) return;
       const err = todays.error ?? requested.error ?? clients.error;
@@ -41,7 +42,7 @@ export default function ClinicDashboard() {
       setData({
         clinic, tz, todays: todays.data ?? [],
         requests: (requested.count ?? 0) + (web.count ?? 0),
-        clients: clients.count ?? 0, staff: staff.count ?? 0, types: types.count ?? 0, pets: pets.count ?? 0,
+        reminders: (rem.data ?? []).filter((x) => !x.last_action).length, clients: clients.count ?? 0, staff: staff.count ?? 0, types: types.count ?? 0, pets: pets.count ?? 0,
         collected: paidToday.data ? paidToday.data.reduce((t, r) => t + Number(r.amount), 0) : null,
         toCollect: open.data ? open.data.reduce((t, r) => t + Number(r.balance), 0) : null,
       });
@@ -79,6 +80,7 @@ export default function ClinicDashboard() {
         <div><span>Appointments today</span><strong>{todays.length}</strong><small>{done} done · {todays.length - done} to come</small></div>
         <Link to="/clinic/appointments" className="stat-link"><span>Requests to confirm</span><strong className={data.requests ? 'text-warn' : ''}>{data.requests}</strong><small>From the clinic website</small></Link>
         <Link to="/clinic/customers" className="stat-link"><span>Clients</span><strong>{data.clients}</strong><small>{data.pets} pets</small></Link>
+        <Link to="/clinic/reminders" className="stat-link"><span>Reminders to send</span><strong className={data.reminders ? 'text-warn' : ''}>{data.reminders}</strong><small>Next 7 days</small></Link>
         {data.collected != null && <Link to="/clinic/billing" className="stat-link"><span>Collected today</span><strong>{peso(data.collected)}</strong><small>{peso(data.toCollect)} still to collect</small></Link>}
       </section>
 

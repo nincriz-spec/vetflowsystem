@@ -23,6 +23,7 @@ import CustomerDetail from './pages/clinic/CustomerDetail.jsx';
 import ClinicServices from './pages/clinic/Services.jsx';
 import ClinicPetDetail from './pages/clinic/PetDetail.jsx';
 import ClinicBilling from './pages/clinic/ClinicBilling.jsx';
+import ClinicReminders from './pages/clinic/Reminders.jsx';
 import ClinicInvoice from './pages/clinic/ClinicInvoice.jsx';
 import ClinicBillingPrint from './pages/ClinicBillingPrint.jsx';
 import CustomerHome from './pages/customer/Home.jsx';
@@ -83,6 +84,7 @@ export default function App() {
           <Route path="customers/:customerId" element={<CustomerDetail />} />
           <Route path="pets/:petId" element={<ClinicPetDetail />} />
           <Route path="billing" element={<ClinicBilling />} />
+          <Route path="reminders" element={<ClinicReminders />} />
           <Route path="billing/:invoiceId" element={<ClinicInvoice />} />
           <Route path="services" element={<ClinicServices />} />
         </Route>

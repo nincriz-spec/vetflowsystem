@@ -556,3 +556,19 @@ code { font-family: var(--mono); font-size: 0.92em; background: var(--line-soft)
   .invoice-layout { display: block; }
 }
 .table th.num { text-align: right; }
+
+/* ---------- Reminders ---------- */
+.window-select { min-height: 40px; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; font: inherit; background: var(--surface); }
+.chip-num { color: var(--muted); font-weight: 500; margin-left: 4px; }
+.chip.on .chip-num { color: #cfd8da; }
+.rem-list { list-style: none; margin: 0; padding: 0; }
+.rem-list li { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; padding: 14px 16px; border-top: 1px solid var(--line-soft); }
+.rem-list li:first-child { border-top: 0; }
+.rem-list li.done { background: #fafbfb; }
+.rem-list li.done .rem-main > div:first-child { color: var(--muted); }
+.rem-date { flex: 0 0 96px; display: flex; flex-direction: column; }
+.rem-date span { font-size: 12px; color: var(--muted); }
+.rem-date.overdue strong, .rem-date.overdue span { color: var(--bad); }
+.rem-main { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.rem-status { color: var(--good); font-weight: 600; }
+.rem-list .actions { margin-left: auto; }

@@ -134,17 +134,18 @@ The React code was compiled to check every file and import. It was **not** run a
 ## Clinic staff features
 
 Database files to run once in the Supabase SQL Editor, in order (skip the ones already run):
-`20261207000001_owners_pets_bookings.sql`, then `20261208000001_pet_health.sql`, then `20261209000001_records_billing.sql`.
+`20261207000001_owners_pets_bookings.sql`, then `20261208000001_pet_health.sql`, then `20261209000001_records_billing.sql`, then `20261210000001_reminders.sql`.
 
 - **Appointments**: requests from the clinic website, with Confirm (choose time and vet), Decline, Reschedule, Completed, No-show and Cancel. One vet can't be booked twice for the same time.
 - **Clients & pets**: search, add clients and pets, see each client's visits, and book for them.
 - **Pet record** (open a pet): details and allergies, **conditions**, **medicines** with dose times and course length, which doses the owner ticked off today, and visits. Only veterinarians, admins and the clinic owner can add conditions and prescribe; the database enforces it. The owner is notified when a medicine is prescribed.
 - **Medical records** (in the pet record): consultations with symptoms, examination, weight and temperature, diagnosis, treatment plan and follow-up. A consultation is a draft until a vet finalises it; then it is locked and the owner sees the summary on the website. Vaccinations and deworming with next due dates, lab results with PDF or image attachments (stored privately in Supabase Storage), and prescriptions linked to the consultation.
 - **Billing**: invoices with consultation, treatment, medicine and service lines, discounts, due dates; full or partial payments (cash, GCash, Maya, card, bank transfer); numbered official receipts; void with a reason (owner or admin only); print or save as PDF. Each client's balance shows on their page, and the dashboard shows money collected today. Clients see their invoices and receipts on the website.
+- **Reminders**: one list of who to contact: vaccines and deworming due or overdue, follow-ups the vet asked for that aren't booked yet, and appointments today and tomorrow. Call or text from the list, mark it contacted (with a note), send it to the client's website account, or dismiss it. The menu and dashboard show how many are waiting. Clients also see what's coming up for their pets on the website. Automatic email reminders come later.
 - **Services**: what can be booked, minutes, starting price, and whether clients can request it online.
 - **Clinic settings**: details, time zone, and a note shown on the website's booking page.
 
 Checked before handover: 77 records-and-billing tests (vets-only diagnosis, locked final consultations, private files, invoice totals, partial payments, voids), 46 health-record tests and 77 booking tests (clinic isolation, owners seeing only their own pets, vets-only prescribing, dose tick-offs), with the foundation (47) and billing (49) tests still passing.
 
 ## Next
-Reminders by email, inventory, staff attendance, schedules and leave, and reports.
+Automatic email reminders, inventory, staff attendance, schedules and leave, and reports.

@@ -31,8 +31,9 @@ export default function ClinicLayout() {
     try { localStorage.setItem(STORAGE_KEY, membership.clinic_id); } catch { /* private mode */ }
   }, [membership]);
 
-  // Requests waiting, shown as a count in the menu.
+  // Requests waiting and reminders not yet handled, shown as counts in the menu.
   const [pending, setPending] = useState(0);
+  const [dueCount, setDueCount] = useState(0);
   useEffect(() => {
     if (!membership || !OPEN.includes(membership.clinic_status) || membership.role === 'assistant') return undefined;
     let off = false;
@@ -42,6 +43,8 @@ export default function ClinicLayout() {
         supabase.from('booking_requests').select('id', { count: 'exact', head: true }).eq('clinic_id', membership.clinic_id).eq('status', 'new'),
       ]);
       if (!off) setPending((a.count ?? 0) + (w.count ?? 0));
+      const r = await supabase.rpc('clinic_reminders_due', { p_clinic_id: membership.clinic_id, p_days: 7 });
+      if (!off) setDueCount((r.data ?? []).filter((x) => !x.last_action).length);
     };
     count();
     const t = setInterval(count, 60000);
@@ -77,6 +80,7 @@ export default function ClinicLayout() {
         <NavLink end to="/clinic" className={link}><Icon name="dashboard" />Dashboard</NavLink>
         <NavLink to="/clinic/appointments" className={link}><Icon name="calendar" />Appointments{pending > 0 && <span className="nav-count">{pending}</span>}</NavLink>
         <NavLink to="/clinic/customers" className={link}><Icon name="heart" />Clients &amp; pets</NavLink>
+        <NavLink to="/clinic/reminders" className={link}><Icon name="clock" />Reminders{dueCount > 0 && <span className="nav-count">{dueCount}</span>}</NavLink>
         {membership.role !== 'assistant' && <NavLink to="/clinic/billing" className={link}><Icon name="receipt" />Billing</NavLink>}
         <span className="side-link soon" title="Phase 8"><Icon name="chart" />Reports</span>
         {canManage && <NavLink to="/clinic/staff" className={link}><Icon name="people" />Staff</NavLink>}
