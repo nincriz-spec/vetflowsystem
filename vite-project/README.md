@@ -126,6 +126,21 @@ The React code was compiled to check every file and import. It was **not** run a
 - New database changes go in a **new** migration file. Never edit one that has already run.
 - Keep the secret / service_role key out of the app and out of Git.
 
+## Automatic subscription rules (your side)
+
+Set in **Super Admin → Business details → Automatic subscription rules**:
+
+- **New signup:** if the first invoice isn't paid by its due date, the clinic is cancelled automatically. Paying it activates the clinic.
+- **Payment notice:** from 5 days before a due date (you choose the number), the clinic's owner and admins see a notice at the top of VETFLOW with the amount, due date and invoice.
+- **Not paid:** the clinic is paused the day after the due date (or after the grace days you set). Staff see why; the owner sees how to pay. Records are kept.
+- **Paid:** recording the payment unpauses the clinic at once. Voiding that payment pauses it again.
+- **Monthly invoices** are created on the 1st for every active clinic.
+- Clinics you pause or cancel yourself are never changed automatically. The clinic list shows which ones were paused automatically.
+
+The rules run every night at 00:05 Philippine time (pg_cron, included in Supabase), and also whenever a clinic opens VETFLOW, whenever you open your admin, and right after a payment is recorded.
+
+Your admin (`/admin`) is only for accounts in `platform_admins`. Clinic staff can't open it, and the database refuses them even if they type the address.
+
 ## Who uses what
 
 - **VETFLOW** (this app) is for **clinic staff only**, plus you as Super Admin.
@@ -134,7 +149,7 @@ The React code was compiled to check every file and import. It was **not** run a
 ## Clinic staff features
 
 Database files to run once in the Supabase SQL Editor, in order (skip the ones already run):
-`20261207000001_owners_pets_bookings.sql`, then `20261208000001_pet_health.sql`, then `20261209000001_records_billing.sql`, then `20261210000001_reminders.sql`, then `20261211000001_inventory.sql`, then `20261211000002_inventory_fix.sql`.
+`20261207000001_owners_pets_bookings.sql`, then `20261208000001_pet_health.sql`, then `20261209000001_records_billing.sql`, then `20261210000001_reminders.sql`, then `20261211000001_inventory.sql`, then `20261211000002_inventory_fix.sql`, then `20261212000001_subscription_rules.sql`, then `20261213000001_staff_time.sql`, then `20261214000001_reports.sql`.
 
 - **Appointments**: requests from the clinic website, with Confirm (choose time and vet), Decline, Reschedule, Completed, No-show and Cancel. One vet can't be booked twice for the same time.
 - **Clients & pets**: search, add clients and pets, see each client's visits, and book for them.
@@ -143,10 +158,14 @@ Database files to run once in the Supabase SQL Editor, in order (skip the ones a
 - **Billing**: invoices with consultation, treatment, medicine and service lines, discounts, due dates; full or partial payments (cash, GCash, Maya, card, bank transfer); numbered official receipts; void with a reason (owner or admin only); print or save as PDF. Each client's balance shows on their page, and the dashboard shows money collected today. Clients see their invoices and receipts on the website.
 - **Reminders**: one list of who to contact: vaccines and deworming due or overdue, follow-ups the vet asked for that aren't booked yet, and appointments today and tomorrow. Call or text from the list, mark it contacted (with a note), send it to the client's website account, or dismiss it. The menu and dashboard show how many are waiting. Clients also see what's coming up for their pets on the website. Automatic email reminders come later.
 - **Inventory**: medicines, vaccines and supplies kept in batches with expiry dates. Receive deliveries from suppliers; stock goes out when used or when it's put on a client invoice (oldest expiry first, never an expired batch); voiding the invoice puts it back. Low-stock, expiring (60 days) and expired alerts on the Inventory page, the menu and the dashboard. Owners and admins correct counts after a stock take; expired stock is written off. Every change is kept in the item's history and in the **Stock log**, which shows where each item went (for example “Amoxicilin −5 → Muning (petra) · INV-2026-00003”) and who recorded it. Invoices pick the pet automatically when the client has one, and “Use stock” asks which pet it was for.
+- **My time** (every staff member): clock in, breaks and clock out using the server's clock; this month's days with lateness and overtime; “Fix my time” for a forgotten clock-in/out; leave requests (vacation, sick, emergency, unpaid).
+- **Attendance** (owner and admins): who's working, late, not in yet or on leave today; a weekly **schedule** (click a day to plan a shift, copy a week forward); monthly **timesheets** per person (days, hours, late, overtime, absences, leave; print or PDF); and **requests** to approve or decline. People can't approve their own requests (except the clinic owner). Working hours and the late grace period are in Clinic settings; job titles are on the Staff page.
+- **Reports** (owner and admins): pick Today, This week, This month, Last month, Last 30 days, This year or any dates. Money collected and billed (by day, by type, by payment method), open balances, discounts; appointments (completed, no-shows, by service, by vet, by source); clients (new, seen, returning, new per month over 12 months); top-earning invoice lines; inventory used; staff hours. Print or save as PDF.
+- **Calendars**: Appointments has Day, **Week** and **Month** views; click a day to open its schedule.
 - **Services**: what can be booked, minutes, starting price, and whether clients can request it online.
 - **Clinic settings**: details, time zone, and a note shown on the website's booking page.
 
-Checked before handover: 35 inventory tests, 24 reminder tests, 77 records-and-billing tests (vets-only diagnosis, locked final consultations, private files, invoice totals, partial payments, voids), 46 health-record tests and 77 booking tests (clinic isolation, owners seeing only their own pets, vets-only prescribing, dose tick-offs), with the foundation (47) and billing (49) tests still passing.
+Checked before handover: 24 report tests, 48 staff-time tests, 41 subscription-rule tests, 35 inventory tests, 24 reminder tests, 77 records-and-billing tests (vets-only diagnosis, locked final consultations, private files, invoice totals, partial payments, voids), 46 health-record tests and 77 booking tests (clinic isolation, owners seeing only their own pets, vets-only prescribing, dose tick-offs), with the foundation (47) and billing (49) tests still passing.
 
 ## Next
-Automatic email reminders, staff attendance, schedules and leave, and reports.
+Every module on the list is built. Before clinics go live: hosting, a sending email address (and automatic email reminders), and a full test week with sample data.

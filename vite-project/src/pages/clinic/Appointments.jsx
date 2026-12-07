@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import AppointmentCalendar from '../../components/clinic/AppointmentCalendar.jsx';
 import { Link, useOutletContext } from 'react-router-dom';
 import { ConfirmDialog, NewBookingDialog, ReasonDialog } from '../../components/clinic/AppointmentDialogs.jsx';
 import Icon from '../../components/Icon.jsx';
@@ -9,7 +10,7 @@ import {
   APPT_SELECT, APPT_STATUS, APPT_TONE, dateIn, dayLabel, hhmmLabel, SOURCE_LABELS, SPECIES_LABEL, timeLabel, todayIn, whenLabel,
 } from '../../utils/booking.js';
 
-const TABS = { requests: 'Requests', day: 'Day schedule', upcoming: 'Upcoming', history: 'History' };
+const TABS = { requests: 'Requests', day: 'Day', week: 'Week', month: 'Month', upcoming: 'Upcoming', history: 'History' };
 
 function Badge({ status }) {
   return <span className={`badge badge-${APPT_TONE[status]}`}>{APPT_STATUS[status]}</span>;
@@ -29,6 +30,7 @@ export default function ClinicAppointments() {
 
   const load = useCallback(async () => {
     setError('');
+    if (tab === 'week' || tab === 'month') { setRows([]); setWeb([]); return; }
     let q = supabase.from('appointments').select(APPT_SELECT).eq('clinic_id', clinicId);
     if (tab === 'requests') q = q.eq('status', 'requested').order('created_at');
     if (tab === 'day') {
@@ -115,7 +117,12 @@ export default function ClinicAppointments() {
         </div>
       )}
 
-      {!rows ? <Loading /> : (
+      {(tab === 'week' || tab === 'month') && (
+        <AppointmentCalendar clinicId={clinicId} tz={tz} mode={tab} anchor={day} today={todayIn(tz)}
+          onAnchor={setDay} onOpenDay={(d) => { setDay(d); setTab('day'); }} />
+      )}
+
+      {tab !== 'week' && tab !== 'month' && (!rows ? <Loading /> : (
         <>
           {tab === 'requests' && web.length > 0 && (
             <section className="panel">
@@ -191,7 +198,7 @@ export default function ClinicAppointments() {
             )}
           </section>
         </>
-      )}
+      ))}
 
       {dialog?.kind === 'confirm' && <ConfirmDialog appt={dialog.appt} vets={vets} tz={tz} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === 'decline' && <ReasonDialog appt={dialog.appt} action="decline" onClose={() => setDialog(null)} onDone={done} />}

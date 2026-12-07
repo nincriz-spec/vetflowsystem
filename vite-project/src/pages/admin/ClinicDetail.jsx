@@ -134,7 +134,7 @@ export default function ClinicDetail() {
                 <label className="field"><span>Monthly fee (₱)</span><input type="number" min="0" step="0.01" value={sub.monthly_fee} onChange={(e) => setSub({ ...sub, monthly_fee: e.target.value })} /></label>
                 <label className="field"><span>Setup fee (₱)</span><input type="number" min="0" step="0.01" value={sub.setup_fee} onChange={(e) => setSub({ ...sub, setup_fee: e.target.value })} /></label>
               </div>
-              <p className="muted small">Subscription status: <StatusBadge status={sub.status} /> · changes with the workspace status.</p>
+              <p className="muted small">Subscription status: <StatusBadge status={sub.status} />{sub.auto_reason === 'unpaid' && <strong className="text-bad"> · set automatically because a payment is overdue{sub.auto_at ? ` (${new Date(sub.auto_at).toLocaleDateString('en-PH')})` : ''}. Recording the payment brings it back.</strong>} · changes with the workspace status.</p>
               <div><button className="btn">Save subscription</button></div>
             </form>
           )}

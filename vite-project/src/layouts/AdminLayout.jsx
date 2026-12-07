@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { supabase } from '../supabase.js';
 import Icon from '../components/Icon.jsx';
 import Logo from '../components/Logo.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -8,6 +10,13 @@ export default function AdminLayout() {
   const { profile, signOut } = useAuth();
   const location = useLocation();
   const link = ({ isActive }) => `side-link${isActive ? ' active' : ''}`;
+
+  // Apply the subscription rules (pauses, cancellations, monthly invoices) when you open your admin.
+  useEffect(() => {
+    supabase.rpc('run_subscription_rules').then(({ data }) => {
+      if (data && Object.keys(data).some((k) => k !== 'invoices_created' || data[k] > 0)) window.dispatchEvent(new Event('vetflow:counts'));
+    });
+  }, []);
 
   return (
     <div className="app-shell">

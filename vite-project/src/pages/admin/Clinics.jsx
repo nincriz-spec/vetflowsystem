@@ -20,7 +20,7 @@ export default function AdminClinics() {
     const [{ data, error: err }, inv] = await Promise.all([
       supabase
         .from('clinics')
-        .select('id, name, slug, status, created_at, subscriptions(status, monthly_fee, started_on), clinic_members(count)')
+        .select('id, name, slug, status, created_at, subscriptions(status, monthly_fee, started_on, auto_reason, auto_at), clinic_members(count)')
         .order('created_at', { ascending: false }),
       supabase.from('platform_invoice_balances').select('clinic_id, balance, payment_status').eq('status', 'issued'),
     ]);
@@ -113,7 +113,7 @@ export default function AdminClinics() {
                     <td><Link to={`/admin/clinics/${c.id}`}><strong>{c.name}</strong></Link><br /><span className="muted mono small">{c.slug}</span></td>
                     <td className="nowrap">{sub?.started_on ? dateOnly(sub.started_on) : <span className="muted">Not live yet</span>}</td>
                     <td>{one(c.clinic_members)?.count ?? 0}</td>
-                    <td>{sub ? <StatusBadge status={sub.status} /> : '—'}</td>
+                    <td>{sub ? <StatusBadge status={sub.status} /> : '—'}{sub?.auto_reason === 'unpaid' && <><br /><small className="text-bad">Automatically, unpaid</small></>}</td>
                     <td className="num">{sub ? peso(sub.monthly_fee) : '—'}</td>
                     <td className={`num${balances[c.id]?.overdue ? ' text-bad' : ''}`}>{peso(balances[c.id]?.balance ?? 0)}{balances[c.id]?.overdue && <small> · overdue</small>}</td>
                     <td>

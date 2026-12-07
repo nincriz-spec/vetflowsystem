@@ -4,7 +4,8 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import Logo from '../components/Logo.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
-import { initials, ROLE_LABELS, STATUS_LABELS } from '../utils/format.js';
+import { dateOnly, initials, peso, ROLE_LABELS, STATUS_LABELS } from '../utils/format.js';
+import { todayIn } from '../utils/booking.js';
 
 const STORAGE_KEY = 'vetflow.activeClinic';
 const OPEN = ['setup', 'active'];
@@ -14,7 +15,7 @@ function readStored() {
 }
 
 export default function ClinicLayout() {
-  const { memberships, profile, signOut } = useAuth();
+  const { memberships, profile, signOut, refresh } = useAuth();
   const [clinicId, setClinicId] = useState(readStored);
   const location = useLocation();
 
@@ -31,10 +32,25 @@ export default function ClinicLayout() {
     try { localStorage.setItem(STORAGE_KEY, membership.clinic_id); } catch { /* private mode */ }
   }, [membership]);
 
+  // VETFLOW subscription: apply the payment rules for this clinic, then fetch any notice.
+  const [notice, setNotice] = useState(null);
+  useEffect(() => {
+    if (!membership) return undefined;
+    let off = false;
+    (async () => {
+      const r = await supabase.rpc('check_my_clinic_billing', { p_clinic_id: membership.clinic_id });
+      if (!off && r.data) { refresh(); return; }
+      const n = await supabase.rpc('my_billing_notice', { p_clinic_id: membership.clinic_id });
+      if (!off) setNotice(n.data?.[0] ?? null);
+    })();
+    return () => { off = true; };
+  }, [membership?.clinic_id, membership?.clinic_status]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Requests waiting and reminders not yet handled, shown as counts in the menu.
   const [pending, setPending] = useState(0);
   const [dueCount, setDueCount] = useState(0);
   const [stockAlerts, setStockAlerts] = useState(0);
+
   const [tick, setTick] = useState(0);
   // Pages tell the menu to refresh its counts after a change.
   useEffect(() => {
@@ -42,6 +58,27 @@ export default function ClinicLayout() {
     window.addEventListener('vetflow:counts', bump);
     return () => window.removeEventListener('vetflow:counts', bump);
   }, []);
+  const [clockState, setClockState] = useState(null);
+  const [timeRequests, setTimeRequests] = useState(0);
+  // My clock status, and (for owners/admins) requests waiting for approval.
+  useEffect(() => {
+    if (!membership || !OPEN.includes(membership.clinic_status)) return undefined;
+    let off = false;
+    (async () => {
+      const t = todayIn();
+      const r = await supabase.rpc('attendance_days', { p_clinic_id: membership.clinic_id, p_from: t, p_to: t, p_user_id: profile?.id ?? null });
+      const mine = (r.data ?? []).find((x) => x.user_id === profile?.id);
+      if (!off) setClockState(mine && ['in', 'break'].includes(mine.status) ? mine.status : null);
+      if (['owner', 'admin'].includes(membership.role)) {
+        const [l, c] = await Promise.all([
+          supabase.from('leave_requests').select('id', { count: 'exact', head: true }).eq('clinic_id', membership.clinic_id).eq('status', 'pending'),
+          supabase.from('attendance_corrections').select('id', { count: 'exact', head: true }).eq('clinic_id', membership.clinic_id).eq('status', 'pending'),
+        ]);
+        if (!off) setTimeRequests((l.count ?? 0) + (c.count ?? 0));
+      }
+    })();
+    return () => { off = true; };
+  }, [membership, location.pathname, tick, profile?.id]);
   useEffect(() => {
     if (!membership || !OPEN.includes(membership.clinic_status) || membership.role === 'assistant') return undefined;
     let off = false;
@@ -93,7 +130,9 @@ export default function ClinicLayout() {
         <NavLink to="/clinic/reminders" className={link}><Icon name="clock" />Reminders{dueCount > 0 && <span className="nav-count">{dueCount}</span>}</NavLink>
         {membership.role !== 'assistant' && <NavLink to="/clinic/billing" className={link}><Icon name="receipt" />Billing</NavLink>}
         <NavLink to="/clinic/inventory" className={link}><Icon name="box" />Inventory{stockAlerts > 0 && <span className="nav-count">{stockAlerts}</span>}</NavLink>
-        <span className="side-link soon" title="Phase 8"><Icon name="chart" />Reports</span>
+        {canManage && <NavLink to="/clinic/reports" className={link}><Icon name="chart" />Reports</NavLink>}
+        <NavLink to="/clinic/time" className={link}><Icon name="clock" />My time{clockState && <span className={`clock-dot ${clockState}`} title={clockState === 'in' ? 'Clocked in' : 'On break'} />}</NavLink>
+        {canManage && <NavLink to="/clinic/attendance" className={link}><Icon name="people" />Attendance{timeRequests > 0 && <span className="nav-count">{timeRequests}</span>}</NavLink>}
         {canManage && <NavLink to="/clinic/staff" className={link}><Icon name="people" />Staff</NavLink>}
         {canManage && <NavLink to="/clinic/services" className={link}><Icon name="calendar" />Services</NavLink>}
         {canManage && <NavLink to="/clinic/settings" className={link}><Icon name="settings" />Clinic settings</NavLink>}
@@ -111,15 +150,35 @@ export default function ClinicLayout() {
       </nav>
 
       <main className="app-main">
+        {isOpen && notice && canManage && (
+          <div className={`pay-notice ${notice.kind}`} role="status">
+            <strong>
+              {notice.kind === 'overdue'
+                ? `Your VETFLOW payment of ${peso(notice.amount)} was due ${dateOnly(notice.due_date)}.`
+                : `Your VETFLOW payment of ${peso(notice.amount)} is due ${notice.days === 0 ? 'today' : notice.days === 1 ? 'tomorrow' : `in ${notice.days} days (${dateOnly(notice.due_date)})`}.`}
+            </strong>
+            <span>{notice.kind === 'overdue' ? 'Please pay now to keep using VETFLOW.' : 'Pay by then to avoid a pause in your service.'}</span>
+            <Link to="/clinic/subscription">View invoice {notice.invoice_number}</Link>
+          </div>
+        )}
         {isOpen || (canManage && location.pathname.startsWith('/clinic/subscription')) ? (
           <Outlet context={context} />
         ) : (
           <section className="notice-page">
             <h1>{membership.clinic_name} is {STATUS_LABELS[membership.clinic_status].toLowerCase()}</h1>
-            <p>
-              Access to this workspace is paused. The clinic's records are kept safe.
-              Please contact the clinic owner or VETFLOW support to restore access.
-            </p>
+            {notice?.kind === 'overdue' ? (
+              <p>
+                VETFLOW is paused because the subscription payment of {peso(notice.amount)} was due {dateOnly(notice.due_date)}.
+                All records are kept safe, and access comes back as soon as the payment is recorded.
+                {!canManage && ' Please let the clinic owner know.'}
+              </p>
+            ) : (
+              <p>
+                Access to this workspace is paused. The clinic's records are kept safe.
+                Please contact the clinic owner or VETFLOW support to restore access.
+              </p>
+            )}
+            {canManage && notice?.pay_instructions && <p className="pay-how"><strong>How to pay:</strong> {notice.pay_instructions}</p>}
             {canManage && <p><Link className="btn btn-primary" to="/clinic/subscription">View VETFLOW invoices and balance</Link></p>}
           </section>
         )}

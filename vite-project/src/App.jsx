@@ -25,6 +25,9 @@ import ClinicPetDetail from './pages/clinic/PetDetail.jsx';
 import ClinicBilling from './pages/clinic/ClinicBilling.jsx';
 import ClinicReminders from './pages/clinic/Reminders.jsx';
 import ClinicInventory from './pages/clinic/Inventory.jsx';
+import MyTime from './pages/clinic/MyTime.jsx';
+import ClinicAttendance from './pages/clinic/Attendance.jsx';
+import ClinicReports from './pages/clinic/Reports.jsx';
 import InventoryItem from './pages/clinic/InventoryItem.jsx';
 import ClinicInvoice from './pages/clinic/ClinicInvoice.jsx';
 import ClinicBillingPrint from './pages/ClinicBillingPrint.jsx';
@@ -88,6 +91,9 @@ export default function App() {
           <Route path="billing" element={<ClinicBilling />} />
           <Route path="reminders" element={<ClinicReminders />} />
           <Route path="inventory" element={<ClinicInventory />} />
+          <Route path="time" element={<MyTime />} />
+          <Route path="attendance" element={<ClinicAttendance />} />
+          <Route path="reports" element={<ClinicReports />} />
           <Route path="inventory/:itemId" element={<InventoryItem />} />
           <Route path="billing/:invoiceId" element={<ClinicInvoice />} />
           <Route path="services" element={<ClinicServices />} />
