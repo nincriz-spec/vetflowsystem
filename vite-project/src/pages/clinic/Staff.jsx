@@ -23,7 +23,7 @@ export default function ClinicStaff() {
   const load = useCallback(async () => {
     const { data, error: err } = await supabase
       .from('clinic_members')
-      .select('id, user_id, role, job_title, is_active, created_at, profiles(full_name, email, phone)')
+      .select('id, user_id, role, is_active, created_at, profiles(full_name, email, phone)')
       .eq('clinic_id', clinicId)
       .order('created_at');
     if (err) setError(err.message);
@@ -92,7 +92,7 @@ export default function ClinicStaff() {
         <div className="table-wrap">
           <table className="table">
             <thead>
-              <tr><th>Name</th><th>Email</th><th>Job title</th><th>Role</th><th>Access</th></tr>
+              <tr><th>Name</th><th>Email</th><th>Role</th><th>Access</th></tr>
             </thead>
             <tbody>
               {members.map((m) => (
@@ -104,11 +104,6 @@ export default function ClinicStaff() {
                     </span>
                   </td>
                   <td>{m.profiles?.email}</td>
-                  <td>
-                    <input className="inline-input" aria-label={`Job title for ${m.profiles?.full_name}`} defaultValue={m.job_title ?? ''} maxLength={60}
-                      placeholder="Vet tech, groomer…"
-                      onBlur={(e) => { const v = e.target.value.trim(); if (v !== (m.job_title ?? '')) update(m, { job_title: v || null }); }} />
-                  </td>
                   <td>
                     {canEdit(m) ? (
                       <select aria-label={`Role for ${m.profiles?.full_name}`} value={m.role}

@@ -5,7 +5,7 @@ import { CHARGE_KINDS, METHODS } from '../../components/ClinicBillingDocs.jsx';
 import { supabase } from '../../supabase.js';
 import { APPT_STATUS, SOURCE_LABELS, todayIn } from '../../utils/booking.js';
 import { peso } from '../../utils/format.js';
-import { addDays, hm, mondayOf, monthRange } from '../../utils/time.js';
+import { addDays, mondayOf, monthRange } from '../../utils/time.js';
 
 function presets(today) {
   const [ms, me] = monthRange(today);
@@ -151,14 +151,6 @@ function ReportBody({ r }) {
             <table className="table compact">
               <thead><tr><th>Item</th><th className="num">Used</th><th className="num">Received</th><th className="num">Value</th></tr></thead>
               <tbody>{r.inventory.map((i) => <tr key={i.name}><td>{i.name}</td><td className="num">{Number(i.used)} <span className="muted small">{i.unit}</span></td><td className="num">{Number(i.received) || '—'}</td><td className="num">{n(i.value) ? peso(i.value) : '—'}</td></tr>)}</tbody>
-            </table>
-          )}
-        </section>
-        <section className="panel"><h2>Staff hours</h2>
-          {!r.attendance ? <p className="muted">Choose up to two months to see staff hours.</p> : r.attendance.length === 0 ? <p className="muted">No staff.</p> : (
-            <table className="table compact">
-              <thead><tr><th>Staff</th><th className="num">Days</th><th className="num">Hours</th><th className="num">Late</th><th className="num">Overtime</th></tr></thead>
-              <tbody>{r.attendance.map((a) => <tr key={a.name}><td>{a.name}{(a.absent > 0 || a.leave > 0) && <><br /><span className="small muted">{[a.absent && `${a.absent} absent`, a.leave && `${a.leave} leave`].filter(Boolean).join(' · ')}</span></>}</td><td className="num">{a.days}</td><td className="num">{hm(a.minutes)}</td><td className="num">{a.late_days || '—'}</td><td className="num">{hm(a.overtime)}</td></tr>)}</tbody>
             </table>
           )}
         </section>

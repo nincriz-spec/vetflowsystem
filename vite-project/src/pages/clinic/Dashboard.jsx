@@ -21,7 +21,7 @@ export default function ClinicDashboard() {
       const start = new Date(`${today}T00:00:00+08:00`).toISOString();
       const end = new Date(new Date(start).getTime() + 86400000).toISOString();
       const bookingStaff = role !== 'assistant';
-      const [todays, requested, web, clients, staff, types, pets, paidToday, open, rem, stockLow, att] = await Promise.all([
+      const [todays, requested, web, clients, staff, types, pets, paidToday, open, rem, stockLow] = await Promise.all([
         supabase.from('appointments').select(APPT_SELECT).eq('clinic_id', clinicId).in('status', ['confirmed', 'completed', 'no_show'])
           .gte('start_at', start).lt('start_at', end).order('start_at'),
         supabase.from('appointments').select('id', { count: 'exact', head: true }).eq('clinic_id', clinicId).eq('status', 'requested'),
@@ -36,7 +36,6 @@ export default function ClinicDashboard() {
         bookingStaff ? supabase.from('clinic_invoice_balances').select('balance').eq('clinic_id', clinicId).in('payment_status', ['unpaid', 'partial', 'overdue']) : Promise.resolve({ data: null }),
         supabase.rpc('clinic_reminders_due', { p_clinic_id: clinicId, p_days: 7 }),
         supabase.from('inventory_levels').select('name, low_stock, expiring_soon, expired').eq('clinic_id', clinicId).eq('is_active', true).or('low_stock.eq.true,expiring_soon.eq.true,expired.gt.0'),
-        canManage ? supabase.rpc('attendance_days', { p_clinic_id: clinicId, p_from: today, p_to: today }) : Promise.resolve({ data: null }),
       ]);
       if (cancelled) return;
       const err = todays.error ?? requested.error ?? clients.error;
@@ -44,7 +43,7 @@ export default function ClinicDashboard() {
       setData({
         clinic, tz, todays: todays.data ?? [],
         requests: (requested.count ?? 0) + (web.count ?? 0),
-        reminders: (rem.data ?? []).filter((x) => !x.last_action).length, stock: stockLow.data ?? [], att: att.data, clients: clients.count ?? 0, staff: staff.count ?? 0, types: types.count ?? 0, pets: pets.count ?? 0,
+        reminders: (rem.data ?? []).filter((x) => !x.last_action).length, stock: stockLow.data ?? [], clients: clients.count ?? 0, staff: staff.count ?? 0, types: types.count ?? 0, pets: pets.count ?? 0,
         collected: paidToday.data ? paidToday.data.reduce((t, r) => t + Number(r.amount), 0) : null,
         toCollect: open.data ? open.data.reduce((t, r) => t + Number(r.balance), 0) : null,
       });
@@ -81,13 +80,7 @@ export default function ClinicDashboard() {
       <section className="stat-strip" aria-label="Today">
         <div><span>Appointments today</span><strong>{todays.length}</strong><small>{done} done · {todays.length - done} to come</small></div>
         <Link to="/clinic/appointments" className="stat-link"><span>Requests to confirm</span><strong className={data.requests ? 'text-warn' : ''}>{data.requests}</strong><small>From the clinic website</small></Link>
-        <Link to="/clinic/customers" className="stat-link"><span>Clients</span><strong>{data.clients}</strong><small>{data.pets} pets</small></Link>
-        {data.att && (
-          <Link to="/clinic/attendance" className="stat-link"><span>Staff today</span>
-            <strong>{data.att.filter((r) => ['in', 'break'].includes(r.status)).length}<small className="of"> / {data.att.filter((r) => r.status !== 'off' || r.clock_in).length}</small></strong>
-            <small>{[data.att.filter((r) => r.late_minutes > 0).length && `${data.att.filter((r) => r.late_minutes > 0).length} late`, data.att.filter((r) => r.status === 'not_in').length && `${data.att.filter((r) => r.status === 'not_in').length} not in`, data.att.filter((r) => r.status === 'leave').length && `${data.att.filter((r) => r.status === 'leave').length} on leave`].filter(Boolean).join(' · ') || 'Working now'}</small>
-          </Link>
-        )}
+        <Link to="/clinic/customers" className="stat-link"><span>Clients</span><strong>{data.clients}</strong><small>{data.pets} pet{data.pets === 1 ? '' : 's'}</small></Link>
         <Link to="/clinic/reminders" className="stat-link"><span>Reminders to send</span><strong className={data.reminders ? 'text-warn' : ''}>{data.reminders}</strong><small>Next 7 days</small></Link>
         {data.collected != null && <Link to="/clinic/billing" className="stat-link"><span>Collected today</span><strong>{peso(data.collected)}</strong><small>{peso(data.toCollect)} still to collect</small></Link>}
       </section>

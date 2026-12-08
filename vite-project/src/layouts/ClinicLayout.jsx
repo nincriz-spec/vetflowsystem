@@ -5,7 +5,6 @@ import Icon from '../components/Icon.jsx';
 import Logo from '../components/Logo.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { dateOnly, initials, peso, ROLE_LABELS, STATUS_LABELS } from '../utils/format.js';
-import { todayIn } from '../utils/booking.js';
 
 const STORAGE_KEY = 'vetflow.activeClinic';
 const OPEN = ['setup', 'active'];
@@ -58,27 +57,6 @@ export default function ClinicLayout() {
     window.addEventListener('vetflow:counts', bump);
     return () => window.removeEventListener('vetflow:counts', bump);
   }, []);
-  const [clockState, setClockState] = useState(null);
-  const [timeRequests, setTimeRequests] = useState(0);
-  // My clock status, and (for owners/admins) requests waiting for approval.
-  useEffect(() => {
-    if (!membership || !OPEN.includes(membership.clinic_status)) return undefined;
-    let off = false;
-    (async () => {
-      const t = todayIn();
-      const r = await supabase.rpc('attendance_days', { p_clinic_id: membership.clinic_id, p_from: t, p_to: t, p_user_id: profile?.id ?? null });
-      const mine = (r.data ?? []).find((x) => x.user_id === profile?.id);
-      if (!off) setClockState(mine && ['in', 'break'].includes(mine.status) ? mine.status : null);
-      if (['owner', 'admin'].includes(membership.role)) {
-        const [l, c] = await Promise.all([
-          supabase.from('leave_requests').select('id', { count: 'exact', head: true }).eq('clinic_id', membership.clinic_id).eq('status', 'pending'),
-          supabase.from('attendance_corrections').select('id', { count: 'exact', head: true }).eq('clinic_id', membership.clinic_id).eq('status', 'pending'),
-        ]);
-        if (!off) setTimeRequests((l.count ?? 0) + (c.count ?? 0));
-      }
-    })();
-    return () => { off = true; };
-  }, [membership, location.pathname, tick, profile?.id]);
   useEffect(() => {
     if (!membership || !OPEN.includes(membership.clinic_status) || membership.role === 'assistant') return undefined;
     let off = false;
@@ -131,8 +109,6 @@ export default function ClinicLayout() {
         {membership.role !== 'assistant' && <NavLink to="/clinic/billing" className={link}><Icon name="receipt" />Billing</NavLink>}
         <NavLink to="/clinic/inventory" className={link}><Icon name="box" />Inventory{stockAlerts > 0 && <span className="nav-count">{stockAlerts}</span>}</NavLink>
         {canManage && <NavLink to="/clinic/reports" className={link}><Icon name="chart" />Reports</NavLink>}
-        <NavLink to="/clinic/time" className={link}><Icon name="clock" />My time{clockState && <span className={`clock-dot ${clockState}`} title={clockState === 'in' ? 'Clocked in' : 'On break'} />}</NavLink>
-        {canManage && <NavLink to="/clinic/attendance" className={link}><Icon name="people" />Attendance{timeRequests > 0 && <span className="nav-count">{timeRequests}</span>}</NavLink>}
         {canManage && <NavLink to="/clinic/staff" className={link}><Icon name="people" />Staff</NavLink>}
         {canManage && <NavLink to="/clinic/services" className={link}><Icon name="calendar" />Services</NavLink>}
         {canManage && <NavLink to="/clinic/settings" className={link}><Icon name="settings" />Clinic settings</NavLink>}

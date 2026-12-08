@@ -11,7 +11,7 @@ export const ROLE_LABELS = {
 export const STATUS_LABELS = {
   setup: 'Setting up',
   active: 'Active',
-  suspended: 'Suspended',
+  suspended: 'Paused',
   cancelled: 'Cancelled',
   trial: 'Trial',
   past_due: 'Past due',
