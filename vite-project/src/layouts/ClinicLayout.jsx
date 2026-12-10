@@ -3,8 +3,10 @@ import { supabase } from '../supabase.js';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import Logo from '../components/Logo.jsx';
+import { BRAND } from '../brand.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { dateOnly, initials, peso, ROLE_LABELS, STATUS_LABELS } from '../utils/format.js';
+import { todayIn } from '../utils/booking.js';
 
 const STORAGE_KEY = 'vetflow.activeClinic';
 const OPEN = ['setup', 'active'];
@@ -49,6 +51,7 @@ export default function ClinicLayout() {
   const [pending, setPending] = useState(0);
   const [dueCount, setDueCount] = useState(0);
   const [stockAlerts, setStockAlerts] = useState(0);
+  const [waitingNow, setWaitingNow] = useState(0);
 
   const [tick, setTick] = useState(0);
   // Pages tell the menu to refresh its counts after a change.
@@ -70,6 +73,8 @@ export default function ClinicLayout() {
       if (!off) setDueCount((r.data ?? []).filter((x) => !x.last_action).length);
       const inv = await supabase.from('inventory_levels').select('id', { count: 'exact', head: true }).eq('clinic_id', membership.clinic_id).eq('is_active', true).or('low_stock.eq.true,expired.gt.0');
       if (!off) setStockAlerts(inv.count ?? 0);
+      const wq = await supabase.from('clinic_queue').select('id', { count: 'exact', head: true }).eq('clinic_id', membership.clinic_id).eq('queue_date', todayIn()).eq('status', 'waiting');
+      if (!off) setWaitingNow(wq.count ?? 0);
     };
     count();
     const t = setInterval(count, 60000);
@@ -88,7 +93,7 @@ export default function ClinicLayout() {
         <div className="sidebar-brand">
           <Logo size={32} />
           <div>
-            <div className="sidebar-product">VETFLOW</div>
+            <div className="sidebar-product">{BRAND.product}</div>
             {memberships.length > 1 ? (
               <label className="clinic-switch">
                 <span className="sr-only">Clinic</span>
@@ -104,6 +109,7 @@ export default function ClinicLayout() {
 
         <NavLink end to="/clinic" className={link}><Icon name="dashboard" />Dashboard</NavLink>
         <NavLink to="/clinic/appointments" className={link}><Icon name="calendar" />Appointments{pending > 0 && <span className="nav-count">{pending}</span>}</NavLink>
+        <NavLink to="/clinic/queue" className={link}><Icon name="people" />Walk-in queue{waitingNow > 0 && <span className="nav-count">{waitingNow}</span>}</NavLink>
         <NavLink to="/clinic/customers" className={link}><Icon name="heart" />Clients &amp; pets</NavLink>
         <NavLink to="/clinic/reminders" className={link}><Icon name="clock" />Reminders{dueCount > 0 && <span className="nav-count">{dueCount}</span>}</NavLink>
         {membership.role !== 'assistant' && <NavLink to="/clinic/billing" className={link}><Icon name="receipt" />Billing</NavLink>}

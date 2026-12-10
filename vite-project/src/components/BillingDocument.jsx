@@ -1,3 +1,4 @@
+import { BRAND } from '../brand.js';
 import { dateOnly, METHOD_LABELS, monthLabel, PAYMENT_STATUS_LABELS, peso } from '../utils/format.js';
 
 function SellerBlock({ seller }) {
@@ -84,7 +85,7 @@ export function ReceiptDocument({ invoice, payment, balance }) {
         <dt>Invoice balance now</dt><dd>{peso(balance?.balance ?? 0)}</dd>
       </dl>
       {payment.voided_at && <p className="doc-void">Voided: {payment.void_reason}</p>}
-      <p className="doc-note">Thank you for subscribing to VETFLOW.</p>
+      <p className="doc-note">Thank you for subscribing to {BRAND.product} by {BRAND.owner}.</p>
     </article>
   );
 }

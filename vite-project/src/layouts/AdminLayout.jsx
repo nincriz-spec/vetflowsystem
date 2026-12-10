@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { supabase } from '../supabase.js';
 import Icon from '../components/Icon.jsx';
 import Logo from '../components/Logo.jsx';
+import { BRAND } from '../brand.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { initials } from '../utils/format.js';
 
@@ -24,7 +25,7 @@ export default function AdminLayout() {
         <div className="sidebar-brand">
           <Logo size={32} />
           <div>
-            <div className="sidebar-product">VETFLOW</div>
+            <div className="sidebar-product">{BRAND.product}</div>
             <div className="sidebar-clinic">Super Admin</div>
           </div>
         </div>

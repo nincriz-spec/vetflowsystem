@@ -6,6 +6,7 @@ import { supabase } from '../../supabase.js';
 import { APPT_STATUS, SOURCE_LABELS, todayIn } from '../../utils/booking.js';
 import { peso } from '../../utils/format.js';
 import { addDays, mondayOf, monthRange } from '../../utils/time.js';
+import { downloadXlsx } from '../../utils/xlsx.js';
 
 function presets(today) {
   const [ms, me] = monthRange(today);
@@ -24,7 +25,7 @@ const fmtDay = (iso, o = { month: 'short', day: 'numeric' }) => new Date(`${iso}
 const n = (x) => Number(x) || 0;
 
 export default function ClinicReports() {
-  const { clinicId, canManage } = useOutletContext();
+  const { clinicId, canManage, membership } = useOutletContext();
   const today = todayIn();
   const P = useMemo(() => presets(today), [today]);
   const [range, setRange] = useState({ key: 'month', from: P[2][2], to: P[2][3] });
@@ -45,8 +46,13 @@ export default function ClinicReports() {
     <div className="page reports">
       <header className="page-header">
         <div><h1>Reports</h1><p className="muted">{label}</p></div>
-        <button type="button" className="btn no-print" onClick={() => window.print()}>Print or PDF</button>
+        <div className="row-actions no-print">
+          <button type="button" className="btn" disabled={!r} onClick={() => exportExcel(r, membership?.clinic_name ?? 'Clinic', range, label)}>Download Excel</button>
+          <button type="button" className="btn" onClick={() => window.print()}>Print or save as PDF</button>
+        </div>
       </header>
+
+      <div className="print-only print-title"><h1>{membership?.clinic_name} · Report</h1><p>{label}</p></div>
 
       <div className="toolbar no-print">
         <div className="chip-row">
@@ -63,6 +69,47 @@ export default function ClinicReports() {
       {r && <ReportBody r={r} />}
     </div>
   );
+}
+
+/** One Excel file with a sheet for each part of the report. */
+function exportExcel(r, clinicName, range, label) {
+  const rev = r.revenue; const ap = r.appointments; const cu = r.customers;
+  const money = (x) => Math.round(n(x) * 100) / 100;
+  const title = (what) => `${clinicName} · ${what} · ${label}`;
+  const sum = (rows, i) => rows.reduce((t, row) => t + (Number(row[i]) || 0), 0);
+  const sheets = [
+    { name: 'Summary', title: title('Report summary'), columns: [{ label: 'Measure' }, { label: 'Value' }, { label: 'Note' }], rows: [
+      ['Collected (payments received)', money(rev.collected), 'Peso'],
+      ['Billed (invoices issued)', money(rev.billed), `${rev.invoices} invoices`],
+      ['Average invoice', money(rev.average), 'Peso'],
+      ['To collect, all time (today)', money(rev.outstanding_now), 'Peso'],
+      ['Discounts given', money(rev.discounts), 'Peso'],
+      ['Appointments, all statuses', n(ap.total), ''],
+      ...Object.entries(ap.by_status).map(([k, v]) => [`Appointments: ${APPT_STATUS[k] ?? k}`, n(v), '']),
+      ['Clients on file', n(cu.total), ''],
+      ['New clients', n(cu.new), ''],
+      ['New pets', n(cu.pets_new), ''],
+      ['Clients seen', n(cu.active), 'Visit or invoice in range'],
+      ['Returning clients', n(cu.returning), ''],
+    ] },
+  ];
+  const byDay = rev.by_day.map((d) => [d.day, money(d.collected), money(d.billed)]);
+  sheets.push({ name: 'Money by day', title: title('Money by day'), columns: [{ label: 'Day' }, { label: 'Collected', money: true }, { label: 'Billed', money: true }], rows: byDay, totals: ['Total', sum(byDay, 1), sum(byDay, 2)] });
+  const byKind = rev.by_kind.map((k) => [CHARGE_KINDS[k.kind] ?? k.kind, money(k.amount)]);
+  sheets.push({ name: 'Revenue by type', title: title('Revenue by type'), columns: [{ label: 'Type' }, { label: 'Amount', money: true }], rows: byKind, totals: ['Total', sum(byKind, 1)] });
+  const byMethod = rev.by_method.map((m) => [METHODS[m.method] ?? m.method, money(m.amount)]);
+  sheets.push({ name: 'Payments by method', title: title('Payments by method'), columns: [{ label: 'Method' }, { label: 'Amount', money: true }], rows: byMethod, totals: ['Total', sum(byMethod, 1)] });
+  const services = r.services.map((x) => [x.name, CHARGE_KINDS[x.kind] ?? x.kind, Number(x.quantity), money(x.amount)]);
+  sheets.push({ name: 'Top earners', title: title('Top earners (invoice lines)'), columns: [{ label: 'Item' }, { label: 'Type' }, { label: 'Quantity' }, { label: 'Revenue', money: true }], rows: services, totals: ['Total', '', sum(services, 2), sum(services, 3)] });
+  const visits = ap.by_day.map((d) => [d.day, n(d.count)]);
+  sheets.push({ name: 'Visits by day', title: title('Visits by day'), columns: [{ label: 'Day' }, { label: 'Visits' }], rows: visits, totals: ['Total', sum(visits, 1)] });
+  sheets.push({ name: 'Services booked', title: title('Popular services (booked)'), columns: [{ label: 'Service' }, { label: 'Visits' }], rows: ap.by_type.map((t) => [t.name, n(t.count)]) });
+  sheets.push({ name: 'Visits by vet', title: title('Visits by vet'), columns: [{ label: 'Vet' }, { label: 'Visits' }], rows: ap.by_vet.map((t) => [t.name, n(t.count)]) });
+  sheets.push({ name: 'Booking sources', title: title('Where visits came from'), columns: [{ label: 'Source' }, { label: 'Appointments' }], rows: Object.entries(ap.by_source).map(([k, v]) => [SOURCE_LABELS[k] ?? k, n(v)]) });
+  sheets.push({ name: 'New clients by month', title: title('New clients per month (last 12 months)'), columns: [{ label: 'Month' }, { label: 'New clients' }], rows: cu.growth.map((g) => [g.month, n(g.new)]) });
+  sheets.push({ name: 'Inventory', title: title('Inventory used'), columns: [{ label: 'Item' }, { label: 'Unit' }, { label: 'Used' }, { label: 'Received' }, { label: 'Value used', money: true }], rows: r.inventory.map((i) => [i.name, i.unit, Number(i.used), Number(i.received) || 0, money(i.value)]) });
+  const slug = clinicName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'clinic';
+  downloadXlsx(`${slug}-report-${range.from}-to-${range.to}`, sheets);
 }
 
 function ReportBody({ r }) {

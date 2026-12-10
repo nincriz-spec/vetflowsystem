@@ -18,6 +18,8 @@ import ClinicStaff from './pages/clinic/Staff.jsx';
 import ClinicSettings from './pages/clinic/Settings.jsx';
 import ClinicSubscription from './pages/clinic/Subscription.jsx';
 import ClinicAppointments from './pages/clinic/Appointments.jsx';
+import ClinicQueue from './pages/clinic/Queue.jsx';
+import QueueDisplay from './pages/QueueDisplay.jsx';
 import ClinicCustomers from './pages/clinic/Customers.jsx';
 import CustomerDetail from './pages/clinic/CustomerDetail.jsx';
 import ClinicServices from './pages/clinic/Services.jsx';
@@ -29,6 +31,7 @@ import ClinicReports from './pages/clinic/Reports.jsx';
 import InventoryItem from './pages/clinic/InventoryItem.jsx';
 import ClinicInvoice from './pages/clinic/ClinicInvoice.jsx';
 import ClinicBillingPrint from './pages/ClinicBillingPrint.jsx';
+import PetDocumentPrint from './pages/PetDocumentPrint.jsx';
 import CustomerHome from './pages/customer/Home.jsx';
 import AdminClinics from './pages/admin/Clinics.jsx';
 import ClinicDetail from './pages/admin/ClinicDetail.jsx';
@@ -70,6 +73,7 @@ export default function App() {
         <Route path="print/invoice/:invoiceId/receipt/:paymentId" element={<BillingPrint />} />
         <Route path="print/clinic-invoice/:invoiceId" element={<ClinicBillingPrint />} />
         <Route path="print/clinic-invoice/:invoiceId/receipt/:paymentId" element={<ClinicBillingPrint />} />
+        <Route path="print/pet/:petId/:doc" element={<PetDocumentPrint />} />
 
         {/* Signed in but not clinic staff: VETFLOW is staff-only */}
         <Route path="portal" element={<CustomerHome />} />
@@ -83,6 +87,7 @@ export default function App() {
           <Route path="settings" element={<ClinicSettings />} />
           <Route path="subscription" element={<ClinicSubscription />} />
           <Route path="appointments" element={<ClinicAppointments />} />
+          <Route path="queue" element={<ClinicQueue />} />
           <Route path="customers" element={<ClinicCustomers />} />
           <Route path="customers/:customerId" element={<CustomerDetail />} />
           <Route path="pets/:petId" element={<ClinicPetDetail />} />
@@ -94,6 +99,8 @@ export default function App() {
           <Route path="billing/:invoiceId" element={<ClinicInvoice />} />
           <Route path="services" element={<ClinicServices />} />
         </Route>
+        {/* Waiting-room TV screen for the queue */}
+        <Route path="display/queue" element={<QueueDisplay />} />
       </Route>
 
       {/* VETFLOW Super Admin: platform operators only */}

@@ -99,7 +99,10 @@ export default function ClinicPetDetail() {
         <section className="panel">
           <div className="panel-head">
             <h2>Vaccinations and deworming</h2>
-            {canRecord && <button type="button" className="btn btn-sm" onClick={() => setDialog({ kind: 'vaccine' })}><Icon name="plus" size={16} />Record</button>}
+            <div className="row-actions">
+              {vaccines.length > 0 && <a className="btn btn-sm btn-ghost" href={`/print/pet/${pet.id}/vaccines`} target="_blank" rel="noreferrer"><Icon name="receipt" size={16} />Certificate</a>}
+              {canRecord && <button type="button" className="btn btn-sm" onClick={() => setDialog({ kind: 'vaccine' })}><Icon name="plus" size={16} />Record</button>}
+            </div>
           </div>
           {vaccines.length === 0 ? <p className="muted">None recorded.</p> : (
             <table className="table compact">
@@ -141,6 +144,7 @@ export default function ClinicPetDetail() {
         <section className="panel">
           <div className="panel-head">
             <h2>Medicines</h2>
+            {meds.length > 0 && <a className="btn btn-sm btn-ghost" href={`/print/pet/${pet.id}/prescription`} target="_blank" rel="noreferrer"><Icon name="receipt" size={16} />Prescription</a>}
           </div>
           {current.length === 0 ? <p className="muted">No current medicines.</p> : current.map((m) => (
             <MedRow key={m.id} m={m} today={today} doses={doses} conditions={conditions} canRecord={canRecord} onEdit={() => setDialog({ kind: 'medicine', item: m })} />

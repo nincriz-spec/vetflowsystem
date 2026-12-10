@@ -1,4 +1,6 @@
-export default function Logo({ size = 32, title }) {
+import { BRAND } from '../brand.js';
+
+export default function Logo({ size = 32, title, by = false }) {
   return (
     <span className="logo">
       <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">

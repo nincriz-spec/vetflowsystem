@@ -23,7 +23,7 @@ export default function ClinicStaff() {
   const load = useCallback(async () => {
     const { data, error: err } = await supabase
       .from('clinic_members')
-      .select('id, user_id, role, is_active, created_at, profiles(full_name, email, phone)')
+      .select('id, user_id, role, is_active, license_no, created_at, profiles(full_name, email, phone)')
       .eq('clinic_id', clinicId)
       .order('created_at');
     if (err) setError(err.message);
@@ -92,7 +92,7 @@ export default function ClinicStaff() {
         <div className="table-wrap">
           <table className="table">
             <thead>
-              <tr><th>Name</th><th>Email</th><th>Role</th><th>Access</th></tr>
+              <tr><th>Name</th><th>Email</th><th>Role</th><th>PRC license no.</th><th>Access</th></tr>
             </thead>
             <tbody>
               {members.map((m) => (
@@ -113,6 +113,13 @@ export default function ClinicStaff() {
                     ) : ROLE_LABELS[m.role]}
                   </td>
                   <td>
+                    {['veterinarian', 'owner', 'admin'].includes(m.role) ? (
+                      (canEdit(m) || m.user_id === user.id)
+                        ? <LicenseInput member={m} onSaved={(msg) => { setNotice(msg); load(); }} onError={setError} />
+                        : (m.license_no || '—')
+                    ) : <span className="muted small">—</span>}
+                  </td>
+                  <td>
                     {canEdit(m) ? (
                       <button type="button" className="btn btn-sm" onClick={() => update(m, { is_active: !m.is_active })}>
                         {m.is_active ? 'Remove access' : 'Restore access'}
@@ -126,5 +133,25 @@ export default function ClinicStaff() {
         </div>
       </section>
     </div>
+  );
+}
+
+/** PRC license number, printed on certificates and prescriptions. Saves on Enter or when leaving the box. */
+function LicenseInput({ member, onSaved, onError }) {
+  const [value, setValue] = useState(member.license_no ?? '');
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    if ((member.license_no ?? '') === value.trim() || busy) return;
+    setBusy(true);
+    const { error } = await supabase.rpc('set_member_license', { p_member_id: member.id, p_license_no: value });
+    setBusy(false);
+    if (error) { onError(error.message); return; }
+    onSaved(`License number saved for ${member.profiles?.full_name ?? 'this vet'}.`);
+  }
+  return (
+    <input className="license-input" value={value} maxLength={40} placeholder="e.g. 0123456" disabled={busy}
+      aria-label={`PRC license number for ${member.profiles?.full_name}`}
+      onChange={(e) => setValue(e.target.value)} onBlur={save}
+      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} />
   );
 }
