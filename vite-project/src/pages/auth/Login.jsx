@@ -22,7 +22,7 @@ export default function Login() {
     setBusy(false);
     if (err) {
       setError(err.message === 'Invalid login credentials'
-        ? 'That username and password don’t match. Check the spelling, or ask your clinic owner to reset your password.'
+        ? 'Invalid credentials. Please try again!.'
         : err.message);
       return;
     }
@@ -32,7 +32,7 @@ export default function Login() {
   return (
     <>
       <h1>Log in</h1>
-      <p className="muted">For clinic staff. Pet owners log in on their clinic’s website.</p>
+      <p className="muted">.</p>
       <form className="form" onSubmit={submit} noValidate>
         <label className="field">
           <span>Username</span>
@@ -46,8 +46,7 @@ export default function Login() {
         <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'Logging in…' : 'Log in'}</button>
       </form>
       <div className="auth-links">
-        <span>Forgot your password? Ask your clinic owner to reset it, or <Link to="/forgot-password">reset it by email</Link> if you log in with an email.</span>
-        <span>New to the team? Your clinic owner creates your login.</span>
+        <span>Forgot your password? Ask your clinic admin to reset it.</span>
       </div>
     </>
   );

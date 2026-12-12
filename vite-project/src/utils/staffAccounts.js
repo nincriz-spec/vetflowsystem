@@ -20,6 +20,11 @@ export function resetStaffPassword(clinicId, userId, password) {
   return callStaffFunction({ action: 'reset_password', clinic_id: clinicId, user_id: userId, password });
 }
 
+/** Change the username a staff member logs in with. */
+export function setStaffUsername(clinicId, userId, username) {
+  return callStaffFunction({ action: 'set_username', clinic_id: clinicId, user_id: userId, username });
+}
+
 async function callStaffFunction(body) {
   const { data, error } = await supabase.functions.invoke('create-staff', { body });
   if (!error) return data;

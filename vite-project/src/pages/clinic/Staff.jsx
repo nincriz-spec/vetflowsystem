@@ -4,7 +4,7 @@ import Loading from '../../components/Loading.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { supabase } from '../../supabase.js';
 import { initials, ROLE_LABELS } from '../../utils/format.js';
-import { createStaffLogin, resetStaffPassword, tempPassword } from '../../utils/staffAccounts.js';
+import { createStaffLogin, resetStaffPassword, setStaffUsername, tempPassword } from '../../utils/staffAccounts.js';
 import { suggestUsername, USERNAME_RE } from '../../utils/username.js';
 
 const ALL_ROLES = ['owner', 'admin', 'veterinarian', 'receptionist', 'assistant'];
@@ -17,6 +17,7 @@ export default function ClinicStaff() {
   const [notice, setNotice] = useState('');
   const blankForm = (role = 'receptionist') => ({ fullName: '', username: '', userEdited: false, email: '', role, password: tempPassword() });
   const [resetting, setResetting] = useState(null);
+  const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(() => blankForm());
   const [created, setCreated] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -126,6 +127,7 @@ export default function ClinicStaff() {
         {error && <p className="form-error" role="alert">{error}</p>}
       </section>
 
+      {editing && <EditStaff member={editing} clinicId={clinicId} onClose={() => setEditing(null)} onSaved={(msg) => { setEditing(null); setNotice(msg); load(); }} />}
       {resetting && <ResetPassword member={resetting} clinicId={clinicId} onClose={() => setResetting(null)} />}
 
       <section className="panel flush">
@@ -140,7 +142,12 @@ export default function ClinicStaff() {
                   <td>
                     <span className="person">
                       <span className="avatar sm">{initials(m.profiles?.full_name)}</span>
-                      {m.profiles?.full_name || '—'}{m.user_id === user?.id && <small className="muted"> (you)</small>}
+                      {(canEdit(m) || m.user_id === user?.id) ? (
+                        <button type="button" className="name-link" onClick={() => { setResetting(null); setEditing(m); }} title="Edit details">
+                          {m.profiles?.full_name || 'No name yet'}
+                        </button>
+                      ) : (m.profiles?.full_name || '—')}
+                      {m.user_id === user?.id && <small className="muted"> (you)</small>}
                     </span>
                   </td>
                   <td className="mono">{m.profiles?.username || <span className="muted">uses email</span>}</td>
@@ -163,7 +170,7 @@ export default function ClinicStaff() {
                   <td>
                     {canEdit(m) ? (
                       <div className="row-actions">
-                        {m.is_active && <button type="button" className="btn btn-sm" onClick={() => setResetting(m)}>Reset password</button>}
+                        {m.is_active && <button type="button" className="btn btn-sm" onClick={() => { setEditing(null); setResetting(m); }}>Reset password</button>}
                         <button type="button" className="btn btn-sm" onClick={() => update(m, { is_active: !m.is_active })}>
                           {m.is_active ? 'Remove access' : 'Restore access'}
                         </button>
@@ -244,6 +251,64 @@ function ResetPassword({ member, clinicId, onClose }) {
           </div>
         </form>
       )}
+      {error && <p className="form-error" role="alert">{error}</p>}
+    </section>
+  );
+}
+
+function EditStaff({ member, clinicId, onClose, onSaved }) {
+  const p = member.profiles ?? {};
+  const usesUsername = Boolean(p.username);
+  const [f, setF] = useState({ fullName: p.full_name ?? '', username: p.username ?? '', email: p.email ?? '', phone: p.phone ?? '' });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function save(e) {
+    e.preventDefault();
+    setBusy(true); setError('');
+    const { error: err } = await supabase.rpc('update_staff_profile', {
+      p_clinic_id: clinicId, p_user_id: member.user_id,
+      p_full_name: f.fullName, p_email: usesUsername ? f.email : null, p_phone: f.phone, p_username: null,
+    });
+    if (err) { setBusy(false); setError(err.message); return; }
+    if (usesUsername && f.username.trim().toLowerCase() !== p.username) {
+      const res = await setStaffUsername(clinicId, member.user_id, f.username.trim().toLowerCase());
+      if (res.error) { setBusy(false); setError(res.error); return; }
+    }
+    setBusy(false);
+    onSaved(`${f.fullName.trim()}’s details were saved.`);
+  }
+
+  return (
+    <section className="panel" aria-label={`Edit ${p.full_name}`}>
+      <h2>Edit {p.full_name || 'staff member'}</h2>
+      <form className="staff-form" onSubmit={save}>
+        <label className="field">
+          <span>Full name</span>
+          <input required maxLength={120} value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} />
+        </label>
+        {usesUsername ? (
+          <label className="field">
+            <span>Username <small className="muted">(for logging in)</small></span>
+            <input required className="mono" autoCapitalize="none" spellCheck={false} maxLength={30} value={f.username}
+              onChange={(e) => setF({ ...f, username: e.target.value.toLowerCase().replace(/\s+/g, '') })}
+              aria-invalid={!USERNAME_RE.test(f.username)} />
+          </label>
+        ) : null}
+        <label className="field">
+          <span>Email {usesUsername ? <small className="muted">(optional, for records)</small> : <small className="muted">(used to log in)</small>}</span>
+          <input type="email" value={f.email} readOnly={!usesUsername} onChange={(e) => setF({ ...f, email: e.target.value })} />
+        </label>
+        <label className="field">
+          <span>Mobile <small className="muted">(optional)</small></span>
+          <input type="tel" maxLength={40} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
+        </label>
+        <div className="row-actions">
+          <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>
+          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+        </div>
+      </form>
+      {usesUsername && f.username !== p.username && <p className="muted small">After saving, they log in with the new username. Their password stays the same.</p>}
       {error && <p className="form-error" role="alert">{error}</p>}
     </section>
   );
