@@ -1,10 +1,10 @@
-import { BRAND } from '../brand.js';
+import { BRAND, byLine } from '../brand.js';
 import { dateOnly, METHOD_LABELS, monthLabel, PAYMENT_STATUS_LABELS, peso } from '../utils/format.js';
 
 function SellerBlock({ seller }) {
   return (
     <div className="doc-seller">
-      <strong>{seller?.business_name || 'VETFLOW'}</strong>
+      <strong>{seller?.business_name || BRAND.product}</strong>
       {seller?.owner_name && <span>{seller.owner_name}</span>}
       {seller?.address && <span>{seller.address}</span>}
       {(seller?.email || seller?.phone) && <span>{[seller.email, seller.phone].filter(Boolean).join(' · ')}</span>}
@@ -85,7 +85,7 @@ export function ReceiptDocument({ invoice, payment, balance }) {
         <dt>Invoice balance now</dt><dd>{peso(balance?.balance ?? 0)}</dd>
       </dl>
       {payment.voided_at && <p className="doc-void">Voided: {payment.void_reason}</p>}
-      <p className="doc-note">Thank you for subscribing to {BRAND.product} by {BRAND.owner}.</p>
+      <p className="doc-note">Thank you for subscribing to {byLine}.</p>
     </article>
   );
 }

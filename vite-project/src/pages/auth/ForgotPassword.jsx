@@ -32,7 +32,7 @@ export default function ForgotPassword() {
   return (
     <>
       <h1>Reset your password</h1>
-      <p className="muted">Enter your account email and we'll send you a reset link.</p>
+      <p className="muted">For accounts that log in with an email. Staff who log in with a username: ask your clinic owner to reset your password.</p>
       <form className="form" onSubmit={submit}>
         <label className="field">
           <span>Email</span>

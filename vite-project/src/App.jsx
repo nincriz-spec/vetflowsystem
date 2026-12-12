@@ -3,14 +3,11 @@ import ProtectedRoute from './components/ProtectedRoute.jsx';
 import Loading from './components/Loading.jsx';
 import { homePathFor, useAuth } from './context/AuthContext.jsx';
 
-import WebsiteLayout from './layouts/WebsiteLayout.jsx';
 import AuthLayout from './layouts/AuthLayout.jsx';
 import ClinicLayout from './layouts/ClinicLayout.jsx';
 import AdminLayout from './layouts/AdminLayout.jsx';
 
-import Home from './pages/website/Home.jsx';
 import Login from './pages/auth/Login.jsx';
-import Register from './pages/auth/Register.jsx';
 import ForgotPassword from './pages/auth/ForgotPassword.jsx';
 import UpdatePassword from './pages/auth/UpdatePassword.jsx';
 import ClinicDashboard from './pages/clinic/Dashboard.jsx';
@@ -52,15 +49,13 @@ function RoleRedirect() {
 export default function App() {
   return (
     <Routes>
-      {/* Public clinic website (built out in Phase 2) */}
-      <Route element={<WebsiteLayout />}>
-        <Route index element={<Home />} />
-      </Route>
+      {/* No front page: the address opens the staff login. */}
+      <Route index element={<Navigate to="/login" replace />} />
 
       {/* Sign in, sign up, password reset */}
       <Route element={<AuthLayout />}>
         <Route path="login" element={<Login />} />
-        <Route path="register" element={<Register />} />
+        <Route path="register" element={<Navigate to="/login" replace />} />
         <Route path="forgot-password" element={<ForgotPassword />} />
         <Route path="update-password" element={<UpdatePassword />} />
       </Route>

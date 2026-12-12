@@ -1,0 +1,1 @@
+{ "private": true, "scripts": { "dev": "npm --prefix vite-project run dev", "build": "npm --prefix vite-project run build" } }

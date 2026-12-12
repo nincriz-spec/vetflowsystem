@@ -3,6 +3,10 @@ import { useSearchParams } from 'react-router-dom';
 import Loading from '../components/Loading.jsx';
 import { supabase } from '../supabase.js';
 import { todayIn } from '../utils/booking.js';
+import { BRAND } from '../brand.js';
+
+// How long a newly called number shows "Please proceed" before it switches to "With the doctor".
+const CALL_SECONDS = 90;
 
 /** Full-screen queue for a TV in the waiting area: who is being seen, and who is next. */
 export default function QueueDisplay() {
@@ -55,11 +59,7 @@ export default function QueueDisplay() {
         {d.serving.length === 0 ? <p className="qd-empty">Please wait to be called.</p> : (
           <div className="qd-serving">
             {d.serving.map((r) => (
-              <div key={r.id} className={`qd-card${fresh.has(r.id) ? ' fresh' : ''}`}>
-                <span className="qd-num">#{r.number}</span>
-                <span className="qd-name">{r.pet_name || r.owner_name}</span>
-                <span className="qd-room">{r.vet?.full_name ? `with ${r.vet.full_name}` : 'Please proceed'}</span>
-              </div>
+              <ServingCard key={r.id} r={r} now={clock} fresh={fresh.has(r.id)} />
             ))}
           </div>
         )}
@@ -72,10 +72,31 @@ export default function QueueDisplay() {
         )}
       </section>
 
-      <footer className="qd-foot"><span>Your number will appear above when it’s your turn.</span><span>VETFLOW</span></footer>
+      <footer className="qd-foot"><span>Your number will appear above when it’s your turn.</span><span>{BRAND.product}</span></footer>
     </div>
   );
 }
+
+function ServingCard({ r, now, fresh }) {
+  const secs = r.called_at ? (now - new Date(r.called_at)) / 1000 : 0;
+  const calling = secs < CALL_SECONDS;
+  const vet = r.vet?.full_name ? doctorName(r.vet.full_name) : null;
+  const mins = Math.max(1, Math.floor(secs / 60));
+  return (
+    <div className={`qd-card ${calling ? 'calling' : 'in-room'}${fresh ? ' fresh' : ''}`}>
+      <span className={`qd-state ${calling ? 'calling' : 'in-room'}`}><i />{calling ? 'Now calling' : 'With the doctor'}</span>
+      <span className="qd-num">#{r.number}</span>
+      <span className="qd-name">{r.pet_name || r.owner_name}</span>
+      <span className="qd-room">
+        {calling
+          ? (vet ? `Please proceed to ${vet}` : 'Please proceed to the consultation room')
+          : `${vet ? `In consultation with ${vet}` : 'In consultation'} · ${mins} min`}
+      </span>
+    </div>
+  );
+}
+
+function doctorName(n) { return /^dr\.?\s/i.test(n) ? n : `Dr. ${n}`; }
 
 let ctx = null;
 function audio() {

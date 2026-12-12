@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import AppointmentCalendar from '../../components/clinic/AppointmentCalendar.jsx';
 import { Link, useOutletContext } from 'react-router-dom';
-import { ConfirmDialog, NewBookingDialog, ReasonDialog } from '../../components/clinic/AppointmentDialogs.jsx';
+import { ConfirmDialog, NewBookingDialog, ReasonDialog, VideoLinkDialog } from '../../components/clinic/AppointmentDialogs.jsx';
 import Icon from '../../components/Icon.jsx';
 import Loading from '../../components/Loading.jsx';
 import useClinicStaff from '../../hooks/useClinicStaff.js';
@@ -17,7 +17,7 @@ function Badge({ status }) {
 }
 
 export default function ClinicAppointments() {
-  const { clinicId, role } = useOutletContext();
+  const { clinicId, role, membership } = useOutletContext();
   const canManage = role !== 'assistant';
   const { vets, tz, types, loading: staffLoading } = useClinicStaff(clinicId);
   const [tab, setTab] = useState('requests');
@@ -127,7 +127,7 @@ export default function ClinicAppointments() {
           {tab === 'requests' && web.length > 0 && (
             <section className="panel">
               <h2>From the website <span className="count">{web.length}</span></h2>
-              <p className="muted small">Not yet clients in VETFLOW. Add them to turn the request into an appointment you can confirm.</p>
+              <p className="muted small">Not yet in your client list. Add them to turn the request into an appointment you can confirm.</p>
               <ul className="req-list">
                 {web.map((r) => (
                   <li key={r.id}>
@@ -175,6 +175,17 @@ export default function ClinicAppointments() {
                         {a.appointment_types?.name ?? 'Visit'}{a.vet?.full_name ? ` · ${a.vet.full_name}` : ' · no vet assigned'} · {SOURCE_LABELS[a.source]}
                         {tab !== 'day' && a.start_at && ` · ${whenLabel(a.start_at, tz)}`}
                       </div>
+                      {(a.appointment_types?.is_online || a.video_link) && (
+                        <div className="video-line">
+                          <span className="video-badge"><Icon name="video" size={14} />Online</span>
+                          {a.video_link
+                            ? <a className="btn btn-sm btn-primary" href={a.video_link} target="_blank" rel="noopener noreferrer"><Icon name="video" size={14} />Join video call</a>
+                            : <span className="small text-warn">No video link yet</span>}
+                          {canManage && ['requested', 'confirmed'].includes(a.status) && (
+                            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setDialog({ kind: 'video', appt: a })}>{a.video_link ? 'Change link' : 'Add link'}</button>
+                          )}
+                        </div>
+                      )}
                       {a.owner_notes && <div className="small note-line">Owner: “{a.owner_notes}”</div>}
                       {a.clinic_message && <div className="small note-line">Clinic: “{a.clinic_message}”</div>}
                     </div>
@@ -203,6 +214,7 @@ export default function ClinicAppointments() {
       {dialog?.kind === 'confirm' && <ConfirmDialog appt={dialog.appt} vets={vets} tz={tz} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === 'decline' && <ReasonDialog appt={dialog.appt} action="decline" onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === 'cancel' && <ReasonDialog appt={dialog.appt} action="cancel" onClose={() => setDialog(null)} onDone={done} />}
+      {dialog?.kind === 'video' && <VideoLinkDialog appt={dialog.appt} clinicName={membership?.clinic_name} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === 'new' && <NewBookingDialog clinicId={clinicId} vets={vets} types={types} tz={tz} onClose={() => setDialog(null)} onDone={done} />}
     </div>
   );

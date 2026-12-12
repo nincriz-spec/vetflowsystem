@@ -96,6 +96,13 @@ export default function ClinicDashboard() {
                   <div className="appt-main">
                     <div><strong>{a.pets?.name}</strong> <span className="muted">· {SPECIES_LABEL[a.pets?.species]}</span> {a.status !== 'confirmed' && <span className={`badge badge-${APPT_TONE[a.status]}`}>{APPT_STATUS[a.status]}</span>}</div>
                     <div className="small muted">{a.customers?.full_name} · {a.vet?.full_name ?? 'No vet assigned'}</div>
+                    {a.appointment_types?.is_online && a.status === 'confirmed' && (
+                      <div className="video-line">
+                        {a.video_link
+                          ? <a className="btn btn-sm btn-primary" href={a.video_link} target="_blank" rel="noopener noreferrer">Join video call</a>
+                          : <Link className="small text-warn" to="/clinic/appointments">Video link needed</Link>}
+                      </div>
+                    )}
                   </div>
                 </li>
               ))}

@@ -33,16 +33,17 @@ export function AuthProvider({ children }) {
       return;
     }
     setAccountError(null);
-    const [profile, admin, memberships] = await Promise.all([
+    const [profile, admin, memberships, username] = await Promise.all([
       supabase.from('profiles').select('id, full_name, email, phone').eq('id', userId).maybeSingle(),
       supabase.from('platform_admins').select('user_id').eq('user_id', userId).maybeSingle(),
       supabase.rpc('my_memberships'),
+      supabase.rpc('my_username'), // may not exist yet if the username SQL hasn't been run
     ]);
     const error = profile.error ?? admin.error ?? memberships.error;
     if (error) setAccountError(error.message);
     setAccount({
       forUser: userId,
-      profile: profile.data ?? null,
+      profile: profile.data ? { ...profile.data, username: username.data ?? null } : null,
       isPlatformAdmin: Boolean(admin.data),
       memberships: memberships.data ?? [],
     });

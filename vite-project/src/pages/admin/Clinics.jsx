@@ -1,17 +1,21 @@
+import { BRAND } from '../../brand.js';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Loading from '../../components/Loading.jsx';
 import { supabase } from '../../supabase.js';
 import StatusBadge from '../../components/StatusBadge.jsx';
 import { dateOnly, peso, slugify, STATUS_LABELS } from '../../utils/format.js';
+import { createStaffLogin, tempPassword } from '../../utils/staffAccounts.js';
+import { LOGIN_DOMAIN, suggestUsername } from '../../utils/username.js';
 
 const STATUSES = ['setup', 'active', 'suspended', 'cancelled'];
-const blank = { name: '', slug: '', ownerEmail: '', slugEdited: false };
+const blank = () => ({ name: '', slug: '', ownerName: '', ownerUsername: '', userEdited: false, ownerEmail: '', password: tempPassword(), slugEdited: false });
 
 export default function AdminClinics() {
   const [clinics, setClinics] = useState(null);
   const [balances, setBalances] = useState({});
   const [form, setForm] = useState(blank);
+  const [created, setCreated] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -41,17 +45,20 @@ export default function AdminClinics() {
 
   async function create(e) {
     e.preventDefault();
-    setBusy(true); setError(''); setNotice('');
+    setBusy(true); setError(''); setNotice(''); setCreated(null);
+    const username = form.ownerUsername.trim().toLowerCase();
+    const login = await createStaffLogin({ username, email: form.ownerEmail.trim(), full_name: form.ownerName.trim(), password: form.password });
+    if (login.error) { setBusy(false); setError(login.error); return; }
     const { error: err } = await supabase.rpc('create_clinic', {
-      p_name: form.name.trim(), p_slug: form.slug, p_owner_email: form.ownerEmail.trim(),
+      p_name: form.name.trim(), p_slug: form.slug, p_owner_email: `${username}@${LOGIN_DOMAIN}`,
     });
     setBusy(false);
     if (err) {
       setError(err.code === '23505' ? 'That web address is already taken. Choose another.' : err.message);
       return;
     }
-    setNotice(`${form.name.trim()} was created. ${form.ownerEmail.trim()} can now log in as its owner.`);
-    setForm(blank);
+    setCreated({ clinic: form.name.trim(), name: form.ownerName.trim(), username, password: form.password });
+    setForm(blank());
     load();
   }
 
@@ -70,15 +77,15 @@ export default function AdminClinics() {
       <header className="page-header">
         <div>
           <h1>Clinics</h1>
-          <p className="muted">{clinics.length} clinic workspaces on VETFLOW</p>
+          <p className="muted">{clinics.length} clinic workspaces on {BRAND.product}</p>
         </div>
       </header>
 
       <section className="panel">
         <h2>Create a clinic workspace</h2>
-        <p className="muted small">The clinic owner must sign up first with the email you enter here.</p>
-        <form className="inline-form" onSubmit={create}>
-          <label className="field grow">
+        <p className="muted small">This also creates the owner’s login. Give them the email and temporary password; they add their own staff from the Staff page.</p>
+        <form className="staff-form" onSubmit={create}>
+          <label className="field">
             <span>Clinic name</span>
             <input required value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value, slug: form.slugEdited ? form.slug : slugify(e.target.value) })} />
@@ -88,12 +95,40 @@ export default function AdminClinics() {
             <input required pattern="[a-z0-9]+(-[a-z0-9]+)*" value={form.slug}
               onChange={(e) => setForm({ ...form, slug: slugify(e.target.value), slugEdited: true })} />
           </label>
-          <label className="field grow">
-            <span>Owner's email</span>
-            <input type="email" required value={form.ownerEmail} onChange={(e) => setForm({ ...form, ownerEmail: e.target.value })} />
+          <label className="field">
+            <span>Owner’s full name</span>
+            <input required maxLength={120} value={form.ownerName}
+              onChange={(e) => setForm({ ...form, ownerName: e.target.value, ownerUsername: form.userEdited ? form.ownerUsername : suggestUsername(e.target.value) })} />
+          </label>
+          <label className="field">
+            <span>Owner’s username</span>
+            <input required className="mono" autoCapitalize="none" spellCheck={false} maxLength={30} value={form.ownerUsername}
+              onChange={(e) => setForm({ ...form, ownerUsername: e.target.value.toLowerCase().replace(/\s+/g, ''), userEdited: true })} />
+          </label>
+          <label className="field">
+            <span>Owner’s email <small className="muted">(optional)</small></span>
+            <input type="email" value={form.ownerEmail} onChange={(e) => setForm({ ...form, ownerEmail: e.target.value })} />
+          </label>
+          <label className="field">
+            <span>Temporary password</span>
+            <div className="pw-row">
+              <input required minLength={8} maxLength={72} className="mono" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setForm({ ...form, password: tempPassword() })}>New</button>
+            </div>
           </label>
           <button className="btn btn-primary" disabled={busy}>{busy ? 'Creating…' : 'Create clinic'}</button>
         </form>
+        {created && (
+          <div className="login-slip" role="status">
+            <strong>{created.clinic} was created. {created.name} is its owner.</strong>
+            <dl>
+              <dt>Username</dt><dd className="mono">{created.username}</dd>
+              <dt>Temporary password</dt><dd className="mono">{created.password}</dd>
+            </dl>
+            <p className="muted small">Copy these now. The password isn’t shown again.</p>
+            <button type="button" className="btn btn-sm" onClick={() => navigator.clipboard?.writeText(`Log in at ${location.origin}/login\nUsername: ${created.username}\nTemporary password: ${created.password}`)}>Copy login details</button>
+          </div>
+        )}
         {notice && <p className="form-success" role="status">{notice}</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
       </section>

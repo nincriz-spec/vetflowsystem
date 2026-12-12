@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useOutletContext } from 'react-router-dom';
+import { Link, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import Icon from '../../components/Icon.jsx';
 import Loading from '../../components/Loading.jsx';
 import Modal from '../../components/Modal.jsx';
@@ -11,7 +11,9 @@ export default function ClinicCustomers() {
   const { clinicId, role } = useOutletContext();
   const navigate = useNavigate();
   const canEdit = role !== 'assistant';
-  const [q, setQ] = useState('');
+  const [params] = useSearchParams();
+  const [q, setQ] = useState(params.get('q') ?? '');
+  useEffect(() => { setQ(params.get('q') ?? ''); }, [params]);
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');
   const [adding, setAdding] = useState(false);

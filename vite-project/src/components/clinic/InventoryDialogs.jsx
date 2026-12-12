@@ -131,7 +131,7 @@ export function ReceiveDialog({ clinicId, items, suppliers, presetItemId, onClos
           <div className="actions"><button type="button" className="btn btn-sm" onClick={() => setLines([...lines, blankLine()])}>Add a line</button>
             {total > 0 && <span className="muted small">Total cost {total.toLocaleString('en-PH', { style: 'currency', currency: 'PHP' })}</span>}</div>
         </fieldset>
-        <p className="muted small">Medicines and vaccines: enter the expiry date so VETFLOW uses the oldest stock first and warns you before it expires.</p>
+        <p className="muted small">Medicines and vaccines: enter the expiry date so the system uses the oldest stock first and warns you before it expires.</p>
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="actions end"><button type="button" className="btn" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Add to stock'}</button></div>
       </form>
@@ -202,7 +202,7 @@ export function AdjustDialog({ item, onClose, onDone }) {
   return (
     <Modal title={`Correct the count · ${item.name}`} onClose={onClose}>
       <form className="form" onSubmit={submit}>
-        <p className="muted">VETFLOW shows {qty(item.usable)} {item.unit} (not counting expired). Enter what is actually on the shelf.</p>
+        <p className="muted">The system shows {qty(item.usable)} {item.unit} (not counting expired). Enter what is actually on the shelf.</p>
         <div className="field-row">
           <label className="field"><span>Counted ({item.unit})</span><input required type="number" min="0" step="0.01" value={counted} onChange={(e) => setCounted(e.target.value)} /></label>
           <label className="field"><span>Reason</span><input required minLength={3} value={reason} onChange={(e) => setReason(e.target.value)} /></label>

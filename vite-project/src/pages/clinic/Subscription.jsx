@@ -1,3 +1,4 @@
+import { BRAND } from '../../brand.js';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useOutletContext } from 'react-router-dom';
 import Loading from '../../components/Loading.jsx';
@@ -36,8 +37,8 @@ export default function ClinicSubscription() {
     <div className="page">
       <header className="page-header">
         <div>
-          <h1>VETFLOW subscription</h1>
-          <p className="muted">{membership.clinic_name}'s plan, invoices and receipts from VETFLOW.</p>
+          <h1>{BRAND.product} subscription</h1>
+          <p className="muted">{membership.clinic_name}'s plan, invoices and receipts from {BRAND.product}.</p>
         </div>
       </header>
       {error && <p className="form-error" role="alert">{error}</p>}

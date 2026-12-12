@@ -205,3 +205,48 @@ export function NewBookingDialog({ clinicId, vets, types, tz, preset, onClose, o
     </Modal>
   );
 }
+
+/** Free meeting room on Jitsi Meet: a hard-to-guess name, nothing to set up. */
+function jitsiLink(clinicName, petName) {
+  const clean = (s) => (s || '').normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '');
+  const rand = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 10);
+  return `https://meet.jit.si/${clean(clinicName).slice(0, 20) || 'VETFLOW'}-${clean(petName).slice(0, 12) || 'Pet'}-${rand}`;
+}
+
+/** Add, change or remove the video call link of an online consultation. */
+export function VideoLinkDialog({ appt, clinicName, onClose, onDone }) {
+  const [link, setLink] = useState(appt.video_link ?? '');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function save(value) {
+    setBusy(true); setError('');
+    const { error: err } = await supabase.rpc('set_appointment_video', { p_appointment_id: appt.id, p_link: value });
+    setBusy(false);
+    if (err) { setError(err.message); return; }
+    onDone(value
+      ? (appt.status === 'confirmed' ? `Video link saved. ${appt.pets?.name}’s owner has been notified.` : 'Video link saved. The owner will see it once you confirm.')
+      : 'Video link removed.');
+  }
+
+  return (
+    <Modal title={`Video call for ${appt.pets?.name}`} onClose={onClose}>
+      <form className="form" onSubmit={(e) => { e.preventDefault(); save(link.trim()); }}>
+        <p className="muted small">Paste a Google Meet, Zoom or Messenger room link, or create a free Jitsi room. The owner sees a “Join video call” button in their account.</p>
+        <label className="field"><span>Meeting link</span>
+          <input type="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://meet.google.com/abc-defg-hij" inputMode="url" />
+        </label>
+        <div className="actions">
+          <button type="button" className="btn btn-sm" onClick={() => setLink(jitsiLink(clinicName, appt.pets?.name))}>Create a free Jitsi link</button>
+          <a className="btn btn-sm btn-ghost" href="https://meet.google.com/new" target="_blank" rel="noopener noreferrer">Open Google Meet</a>
+        </div>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <div className="actions end">
+          {appt.video_link && <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => save('')}>Remove link</button>}
+          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <button className="btn btn-primary" disabled={busy || !link.trim()}>{busy ? 'Saving…' : 'Save link'}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

@@ -1,2 +1,6 @@
 clinic-website/
 vite-project/.backups/
+.env.local
+*.zip
+.backups/
+.push-keys

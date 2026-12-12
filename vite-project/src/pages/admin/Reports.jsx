@@ -1,3 +1,4 @@
+import { BRAND } from '../../brand.js';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Loading from '../../components/Loading.jsx';
@@ -158,7 +159,7 @@ export default function AdminReports() {
           </table>
         </div>
       </section>
-      <p className="muted small">Amounts are payments recorded in VETFLOW. They are not audited financial statements.</p>
+      <p className="muted small">Amounts are payments recorded in {BRAND.product}. They are not audited financial statements.</p>
     </div>
   );
 }

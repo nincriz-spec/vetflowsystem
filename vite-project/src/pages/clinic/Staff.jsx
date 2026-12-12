@@ -4,6 +4,8 @@ import Loading from '../../components/Loading.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { supabase } from '../../supabase.js';
 import { initials, ROLE_LABELS } from '../../utils/format.js';
+import { createStaffLogin, resetStaffPassword, tempPassword } from '../../utils/staffAccounts.js';
+import { suggestUsername, USERNAME_RE } from '../../utils/username.js';
 
 const ALL_ROLES = ['owner', 'admin', 'veterinarian', 'receptionist', 'assistant'];
 
@@ -13,21 +15,28 @@ export default function ClinicStaff() {
   const [members, setMembers] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [form, setForm] = useState({ email: '', role: 'receptionist' });
+  const blankForm = (role = 'receptionist') => ({ fullName: '', username: '', userEdited: false, email: '', role, password: tempPassword() });
+  const [resetting, setResetting] = useState(null);
+  const [form, setForm] = useState(() => blankForm());
+  const [created, setCreated] = useState(null);
   const [busy, setBusy] = useState(false);
 
   // Owners assign any role; administrators assign the clinical and front desk roles.
   const assignable = myRole === 'owner' ? ALL_ROLES : ALL_ROLES.filter((r) => !['owner', 'admin'].includes(r));
-  const canEdit = (m) => m.user_id !== user.id && (myRole === 'owner' || !['owner', 'admin'].includes(m.role));
+  const canEdit = (m) => m.user_id !== user?.id && (myRole === 'owner' || !['owner', 'admin'].includes(m.role));
 
   const load = useCallback(async () => {
-    const { data, error: err } = await supabase
-      .from('clinic_members')
-      .select('id, user_id, role, is_active, license_no, created_at, profiles(full_name, email, phone)')
-      .eq('clinic_id', clinicId)
-      .order('created_at');
+    const [{ data, error: err }, names] = await Promise.all([
+      supabase
+        .from('clinic_members')
+        .select('id, user_id, role, is_active, license_no, created_at, profiles(full_name, email, phone)')
+        .eq('clinic_id', clinicId)
+        .order('created_at'),
+      supabase.rpc('staff_usernames', { p_clinic_id: clinicId }),
+    ]);
     if (err) setError(err.message);
-    setMembers(data ?? []);
+    const byUser = Object.fromEntries((names.data ?? []).map((n) => [n.user_id, n.username]));
+    setMembers((data ?? []).map((m) => ({ ...m, profiles: { ...m.profiles, username: byUser[m.user_id] ?? null } })));
   }, [clinicId]);
 
   useEffect(() => { load(); }, [load]);
@@ -37,14 +46,14 @@ export default function ClinicStaff() {
 
   async function add(e) {
     e.preventDefault();
-    setBusy(true); setError(''); setNotice('');
-    const { error: err } = await supabase.rpc('add_clinic_member', {
-      p_clinic_id: clinicId, p_email: form.email.trim(), p_role: form.role,
+    setBusy(true); setError(''); setNotice(''); setCreated(null);
+    const res = await createStaffLogin({
+      clinic_id: clinicId, username: form.username, email: form.email.trim(), full_name: form.fullName.trim(), role: form.role, password: form.password,
     });
     setBusy(false);
-    if (err) { setError(err.message); return; }
-    setNotice(`${form.email.trim()} now has access as ${ROLE_LABELS[form.role]}.`);
-    setForm({ email: '', role: form.role });
+    if (res.error) { setError(res.error); return; }
+    setCreated({ name: form.fullName.trim(), username: res.username ?? form.username, role: form.role, password: form.password });
+    setForm(blankForm(form.role));
     load();
   }
 
@@ -70,11 +79,22 @@ export default function ClinicStaff() {
 
       <section className="panel">
         <h2>Add a staff member</h2>
-        <p className="muted small">They must create a VETFLOW account first with the email below. Email invitations come in a later release.</p>
-        <form className="inline-form" onSubmit={add}>
-          <label className="field grow">
-            <span>Email</span>
-            <input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+        <p className="muted small">Only the owner and administrators can create staff logins. Give the person their username and temporary password; they can change it after logging in.</p>
+        <form className="staff-form" onSubmit={add}>
+          <label className="field">
+            <span>Full name</span>
+            <input required maxLength={120} placeholder="e.g. Dr. Wilson Cruz" value={form.fullName}
+              onChange={(e) => setForm({ ...form, fullName: e.target.value, username: form.userEdited ? form.username : suggestUsername(e.target.value) })} />
+          </label>
+          <label className="field">
+            <span>Username <small className="muted">(for logging in)</small></span>
+            <input required className="mono" autoCapitalize="none" spellCheck={false} maxLength={30} placeholder="e.g. wilson.cruz"
+              value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value.toLowerCase().replace(/\s+/g, ''), userEdited: true })}
+              aria-invalid={form.username !== '' && !USERNAME_RE.test(form.username)} />
+          </label>
+          <label className="field">
+            <span>Email <small className="muted">(optional, for records)</small></span>
+            <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           </label>
           <label className="field">
             <span>Role</span>
@@ -82,17 +102,37 @@ export default function ClinicStaff() {
               {assignable.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
             </select>
           </label>
-          <button className="btn btn-primary" disabled={busy}>{busy ? 'Adding…' : 'Add to clinic'}</button>
+          <label className="field">
+            <span>Temporary password</span>
+            <div className="pw-row">
+              <input required minLength={8} maxLength={72} className="mono" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setForm({ ...form, password: tempPassword() })}>New</button>
+            </div>
+          </label>
+          <button className="btn btn-primary" disabled={busy}>{busy ? 'Creating…' : 'Create login'}</button>
         </form>
+        {created && (
+          <div className="login-slip" role="status">
+            <strong>{created.name} can now log in as {ROLE_LABELS[created.role]}.</strong>
+            <dl>
+              <dt>Username</dt><dd className="mono">{created.username}</dd>
+              <dt>Temporary password</dt><dd className="mono">{created.password}</dd>
+            </dl>
+            <p className="muted small">Copy these now and give them to {created.name.split(' ')[0]}. The password isn’t shown again.</p>
+            <button type="button" className="btn btn-sm" onClick={() => navigator.clipboard?.writeText(`Log in at ${location.origin}/login\nUsername: ${created.username}\nTemporary password: ${created.password}`)}>Copy login details</button>
+          </div>
+        )}
         {notice && <p className="form-success" role="status">{notice}</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
       </section>
+
+      {resetting && <ResetPassword member={resetting} clinicId={clinicId} onClose={() => setResetting(null)} />}
 
       <section className="panel flush">
         <div className="table-wrap">
           <table className="table">
             <thead>
-              <tr><th>Name</th><th>Email</th><th>Role</th><th>PRC license no.</th><th>Access</th></tr>
+              <tr><th>Name</th><th>Username</th><th>Email</th><th>Role</th><th>PRC license no.</th><th>Access</th></tr>
             </thead>
             <tbody>
               {members.map((m) => (
@@ -100,10 +140,11 @@ export default function ClinicStaff() {
                   <td>
                     <span className="person">
                       <span className="avatar sm">{initials(m.profiles?.full_name)}</span>
-                      {m.profiles?.full_name || '—'}{m.user_id === user.id && <small className="muted"> (you)</small>}
+                      {m.profiles?.full_name || '—'}{m.user_id === user?.id && <small className="muted"> (you)</small>}
                     </span>
                   </td>
-                  <td>{m.profiles?.email}</td>
+                  <td className="mono">{m.profiles?.username || <span className="muted">uses email</span>}</td>
+                  <td>{m.profiles?.email || <span className="muted">—</span>}</td>
                   <td>
                     {canEdit(m) ? (
                       <select aria-label={`Role for ${m.profiles?.full_name}`} value={m.role}
@@ -114,16 +155,19 @@ export default function ClinicStaff() {
                   </td>
                   <td>
                     {['veterinarian', 'owner', 'admin'].includes(m.role) ? (
-                      (canEdit(m) || m.user_id === user.id)
+                      (canEdit(m) || m.user_id === user?.id)
                         ? <LicenseInput member={m} onSaved={(msg) => { setNotice(msg); load(); }} onError={setError} />
                         : (m.license_no || '—')
                     ) : <span className="muted small">—</span>}
                   </td>
                   <td>
                     {canEdit(m) ? (
-                      <button type="button" className="btn btn-sm" onClick={() => update(m, { is_active: !m.is_active })}>
-                        {m.is_active ? 'Remove access' : 'Restore access'}
-                      </button>
+                      <div className="row-actions">
+                        {m.is_active && <button type="button" className="btn btn-sm" onClick={() => setResetting(m)}>Reset password</button>}
+                        <button type="button" className="btn btn-sm" onClick={() => update(m, { is_active: !m.is_active })}>
+                          {m.is_active ? 'Remove access' : 'Restore access'}
+                        </button>
+                      </div>
                     ) : (m.is_active ? 'Active' : 'Removed')}
                   </td>
                 </tr>
@@ -153,5 +197,54 @@ function LicenseInput({ member, onSaved, onError }) {
       aria-label={`PRC license number for ${member.profiles?.full_name}`}
       onChange={(e) => setValue(e.target.value)} onBlur={save}
       onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} />
+  );
+}
+
+function ResetPassword({ member, clinicId, onClose }) {
+  const [password, setPassword] = useState(tempPassword);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [done, setDone] = useState(false);
+  const name = member.profiles?.full_name || 'this person';
+  const login = member.profiles?.username || member.profiles?.email;
+
+  async function save(e) {
+    e.preventDefault();
+    setBusy(true); setError('');
+    const res = await resetStaffPassword(clinicId, member.user_id, password);
+    setBusy(false);
+    if (res.error) setError(res.error); else setDone(true);
+  }
+
+  return (
+    <section className="panel" aria-label={`Reset password for ${name}`}>
+      <h2>Reset password for {name}</h2>
+      {done ? (
+        <div className="login-slip" role="status">
+          <strong>New password set.</strong>
+          <dl><dt>Username</dt><dd className="mono">{login}</dd><dt>New password</dt><dd className="mono">{password}</dd></dl>
+          <p className="muted small">Give this to {name.split(' ')[0]}. They can change it after logging in.</p>
+          <div className="row-actions">
+            <button type="button" className="btn btn-sm" onClick={() => navigator.clipboard?.writeText(`Log in at ${location.origin}/login\nUsername: ${login}\nPassword: ${password}`)}>Copy login details</button>
+            <button type="button" className="btn btn-sm btn-primary" onClick={onClose}>Done</button>
+          </div>
+        </div>
+      ) : (
+        <form className="staff-form" onSubmit={save}>
+          <label className="field">
+            <span>New password</span>
+            <div className="pw-row">
+              <input required minLength={8} maxLength={72} className="mono" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPassword(tempPassword())}>New</button>
+            </div>
+          </label>
+          <div className="row-actions">
+            <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Set new password'}</button>
+            <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          </div>
+        </form>
+      )}
+      {error && <p className="form-error" role="alert">{error}</p>}
+    </section>
   );
 }

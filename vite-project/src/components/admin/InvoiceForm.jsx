@@ -1,3 +1,4 @@
+import { BRAND } from '../../brand.js';
 import { useState } from 'react';
 import { supabase } from '../../supabase.js';
 import { isoDate, monthLabel, peso } from '../../utils/format.js';
@@ -8,10 +9,10 @@ function presets(subscription, month) {
   const setup = Number(subscription?.setup_fee ?? 25000);
   const monthly = Number(subscription?.monthly_fee ?? 3500);
   return {
-    'setup-half-1': { label: 'Setup fee, 1st half', lines: [{ kind: 'setup', description: 'VETFLOW setup and implementation · first installment (50%)', quantity: 1, unit_price: setup / 2 }] },
-    'setup-half-2': { label: 'Setup fee, 2nd half', lines: [{ kind: 'setup', description: 'VETFLOW setup and implementation · final installment (50%)', quantity: 1, unit_price: setup / 2 }] },
-    'setup-full': { label: 'Setup fee, in full', lines: [{ kind: 'setup', description: 'VETFLOW setup and implementation', quantity: 1, unit_price: setup }] },
-    monthly: { label: `Subscription, ${monthLabel(month)}`, period: true, lines: [{ kind: 'subscription', description: `VETFLOW subscription · ${monthLabel(month)}`, quantity: 1, unit_price: monthly }] },
+    'setup-half-1': { label: 'Setup fee, 1st half', lines: [{ kind: 'setup', description: `${BRAND.product} setup and implementation · first installment (50%)`, quantity: 1, unit_price: setup / 2 }] },
+    'setup-half-2': { label: 'Setup fee, 2nd half', lines: [{ kind: 'setup', description: `${BRAND.product} setup and implementation · final installment (50%)`, quantity: 1, unit_price: setup / 2 }] },
+    'setup-full': { label: 'Setup fee, in full', lines: [{ kind: 'setup', description: `${BRAND.product} setup and implementation`, quantity: 1, unit_price: setup }] },
+    monthly: { label: `Subscription, ${monthLabel(month)}`, period: true, lines: [{ kind: 'subscription', description: `${BRAND.product} subscription · ${monthLabel(month)}`, quantity: 1, unit_price: monthly }] },
     custom: { label: 'Custom', lines: [{ ...blankLine }] },
   };
 }
