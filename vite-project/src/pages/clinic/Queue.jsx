@@ -1,3 +1,4 @@
+import Temperament from '../../components/Temperament.jsx';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import Icon from '../../components/Icon.jsx';
@@ -8,7 +9,7 @@ import useRefreshOnFocus from '../../hooks/useRefreshOnFocus.js';
 import { supabase } from '../../supabase.js';
 import { APPT_SELECT, SPECIES_LABEL, timeLabel, todayIn } from '../../utils/booking.js';
 
-const QUEUE_SELECT = 'id, number, status, owner_name, pet_name, phone, reason, vet_id, customer_id, pet_id, appointment_id, created_at, called_at, done_at, vet:profiles(full_name)';
+const QUEUE_SELECT = 'id, number, status, owner_name, pet_name, phone, reason, vet_id, customer_id, pet_id, appointment_id, created_at, called_at, done_at, self_joined_at, arrived_at, vet:profiles(full_name), pets(temperament)';
 
 function waited(from, to = Date.now()) {
   const m = Math.max(0, Math.round((new Date(to) - new Date(from)) / 60000));
@@ -91,6 +92,7 @@ export default function ClinicQueue() {
         </div>
         <div className="row-actions">
           <a className="btn btn-ghost" href={`/display/queue?clinic=${clinicId}`} target="_blank" rel="noreferrer"><Icon name="dashboard" size={16} />TV screen</a>
+          <a className="btn btn-ghost" href="/print/door-qr" target="_blank" rel="noreferrer">▦ Door QR poster</a>
           {canAct && <button type="button" className="btn" onClick={() => setAdding(true)}><Icon name="plus" size={16} />Add walk-in</button>}
         </div>
       </header>
@@ -126,7 +128,7 @@ export default function ClinicQueue() {
                 <li key={r.id} className="queue-item serving">
                   <span className="queue-num">#{r.number}</span>
                   <div className="queue-main">
-                    <strong>{r.pet_name || r.owner_name}</strong>
+                    <strong>{r.pet_name || r.owner_name}</strong> <Temperament value={r.pets?.temperament} />
                     <span className="small muted">{r.pet_name ? `${r.owner_name} · ` : ''}{r.reason || 'Walk-in'}</span>
                     <span className="small">{r.vet?.full_name ?? vetName(r.vet_id) ?? 'Vet not set'} · called {waited(r.called_at)} ago</span>
                   </div>
@@ -151,12 +153,16 @@ export default function ClinicQueue() {
                 <li key={r.id} className="queue-item">
                   <span className="queue-num">#{r.number}</span>
                   <div className="queue-main">
-                    <strong>{r.pet_name || r.owner_name}</strong>
+                    <strong>{r.pet_name || r.owner_name}</strong> <Temperament value={r.pets?.temperament} />
+                    {r.self_joined_at && (r.arrived_at
+                      ? <span className="st st-done">📱 Joined by phone · here</span>
+                      : <span className="st st-wait">📱 Joined by phone · not at the counter yet</span>)}
                     <span className="small muted">{r.pet_name ? `${r.owner_name} · ` : ''}{r.reason || 'Walk-in'}{r.appointment_id ? ' · has appointment' : ''}</span>
                     <span className="small">Waiting {waited(r.created_at)}{r.vet_id ? ` · for ${vetName(r.vet_id) ?? 'a vet'}` : ''}</span>
                   </div>
                   {canAct && (
                     <div className="queue-actions">
+                      {r.self_joined_at && !r.arrived_at && <button type="button" className="btn btn-sm" onClick={() => act(() => supabase.rpc('queue_mark_arrived', { p_id: r.id }))}>Arrived</button>}
                       <button type="button" className="btn btn-sm" onClick={() => setStatus(r, 'serving', callVet || r.vet_id)}>Call</button>
                       <button type="button" className="btn btn-sm btn-ghost" onClick={() => setStatus(r, 'left')}>Left</button>
                     </div>
@@ -194,7 +200,7 @@ export default function ClinicQueue() {
               <li key={r.id} className="queue-item closed">
                 <span className="queue-num">#{r.number}</span>
                 <div className="queue-main">
-                  <strong>{r.pet_name || r.owner_name}</strong>
+                  <strong>{r.pet_name || r.owner_name}</strong> <Temperament value={r.pets?.temperament} />
                   <span className="small muted">{r.status === 'done' ? `Seen by ${r.vet?.full_name ?? vetName(r.vet_id) ?? 'a vet'}` : 'Left without being seen'}{r.called_at ? ` · waited ${waited(r.created_at, r.called_at)}` : ''}</span>
                 </div>
                 {canAct && <div className="queue-actions"><button type="button" className="btn btn-sm btn-ghost" onClick={() => setStatus(r, 'waiting')}>Undo</button></div>}

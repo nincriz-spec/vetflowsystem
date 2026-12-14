@@ -1,3 +1,5 @@
+import AllCaughtUp from '../../components/AllCaughtUp.jsx';
+import Temperament from '../../components/Temperament.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import AppointmentCalendar from '../../components/clinic/AppointmentCalendar.jsx';
 import { Link, useOutletContext } from 'react-router-dom';
@@ -149,7 +151,9 @@ export default function ClinicAppointments() {
 
           <section className="panel flush">
             {tab === 'requests' && <div className="panel-head padded"><h2>Waiting for confirmation <span className="count">{rows.length}</span></h2></div>}
-            {rows.length === 0 ? (
+            {rows.length === 0 && tab === 'requests' ? (
+              <AllCaughtUp text="No booking requests waiting. New ones from your website appear here." />
+            ) : rows.length === 0 ? (
               <p className="empty">{{
                 requests: 'No requests waiting. New ones from your website appear here.',
                 day: 'Nothing booked for this day.',
@@ -166,7 +170,7 @@ export default function ClinicAppointments() {
                         : <><strong>{a.requested_time ? hhmmLabel(a.requested_time) : 'Any time'}</strong><span>{dayLabel(a.requested_date)}</span></>}
                     </div>
                     <div className="appt-main">
-                      <div><strong>{a.pets?.name}</strong> <span className="muted">· {SPECIES_LABEL[a.pets?.species]}{a.pets?.breed ? `, ${a.pets.breed}` : ''}</span> <Badge status={a.status} /></div>
+                      <div><strong>{a.pets?.name}</strong> <span className="muted">· {SPECIES_LABEL[a.pets?.species]}{a.pets?.breed ? `, ${a.pets.breed}` : ''}</span> <Temperament value={a.pets?.temperament} /> <Badge status={a.status} /></div>
                       <div className="small">
                         <Link to={`/clinic/customers/${a.customer_id}`}>{a.customers?.full_name}</Link>
                         {a.customers?.phone && <> · <a href={`tel:${a.customers.phone}`}>{a.customers.phone}</a></>}

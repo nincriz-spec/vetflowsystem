@@ -29,6 +29,10 @@ import InventoryItem from './pages/clinic/InventoryItem.jsx';
 import ClinicInvoice from './pages/clinic/ClinicInvoice.jsx';
 import ClinicBillingPrint from './pages/ClinicBillingPrint.jsx';
 import PetDocumentPrint from './pages/PetDocumentPrint.jsx';
+import DoorQrPrint from './pages/DoorQrPrint.jsx';
+import PetTagPrint from './pages/PetTagPrint.jsx';
+import { MedLabelPrint, ThanksPrint } from './pages/PrintExtras.jsx';
+import CashClosing from './pages/clinic/CashClosing.jsx';
 import CustomerHome from './pages/customer/Home.jsx';
 import AdminClinics from './pages/admin/Clinics.jsx';
 import ClinicDetail from './pages/admin/ClinicDetail.jsx';
@@ -69,6 +73,10 @@ export default function App() {
         <Route path="print/clinic-invoice/:invoiceId" element={<ClinicBillingPrint />} />
         <Route path="print/clinic-invoice/:invoiceId/receipt/:paymentId" element={<ClinicBillingPrint />} />
         <Route path="print/pet/:petId/:doc" element={<PetDocumentPrint />} />
+        <Route path="print/pet-tag/:petId" element={<PetTagPrint />} />
+        <Route path="print/door-qr" element={<DoorQrPrint />} />
+        <Route path="print/thanks/:petId" element={<ThanksPrint />} />
+        <Route path="print/med-label/:medId" element={<MedLabelPrint />} />
 
         {/* Signed in but not clinic staff: VETFLOW is staff-only */}
         <Route path="portal" element={<CustomerHome />} />
@@ -80,6 +88,7 @@ export default function App() {
           <Route index element={<ClinicDashboard />} />
           <Route path="staff" element={<ClinicStaff />} />
           <Route path="settings" element={<ClinicSettings />} />
+          <Route path="closing" element={<CashClosing />} />
           <Route path="subscription" element={<ClinicSubscription />} />
           <Route path="appointments" element={<ClinicAppointments />} />
           <Route path="queue" element={<ClinicQueue />} />

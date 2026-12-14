@@ -3,7 +3,9 @@ import { Navigate, useOutletContext } from 'react-router-dom';
 import Loading from '../../components/Loading.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { supabase } from '../../supabase.js';
-import { initials, ROLE_LABELS } from '../../utils/format.js';
+import { ROLE_LABELS } from '../../utils/format.js';
+import StaffAvatar from '../../components/StaffAvatar.jsx';
+import VetSchedule from '../../components/clinic/VetSchedule.jsx';
 import { createStaffLogin, resetStaffPassword, setStaffUsername, tempPassword } from '../../utils/staffAccounts.js';
 import { suggestUsername, USERNAME_RE } from '../../utils/username.js';
 
@@ -30,7 +32,7 @@ export default function ClinicStaff() {
     const [{ data, error: err }, names] = await Promise.all([
       supabase
         .from('clinic_members')
-        .select('id, user_id, role, is_active, license_no, created_at, profiles(full_name, email, phone)')
+        .select('id, user_id, role, is_active, license_no, created_at, profiles(full_name, email, phone, avatar)')
         .eq('clinic_id', clinicId)
         .order('created_at'),
       supabase.rpc('staff_usernames', { p_clinic_id: clinicId }),
@@ -141,7 +143,7 @@ export default function ClinicStaff() {
                 <tr key={m.id} className={m.is_active ? '' : 'inactive'}>
                   <td>
                     <span className="person">
-                      <span className="avatar sm">{initials(m.profiles?.full_name)}</span>
+                      <StaffAvatar avatar={m.profiles?.avatar} name={m.profiles?.full_name} size={30} />
                       {(canEdit(m) || m.user_id === user?.id) ? (
                         <button type="button" className="name-link" onClick={() => { setResetting(null); setEditing(m); }} title="Edit details">
                           {m.profiles?.full_name || 'No name yet'}
@@ -183,6 +185,7 @@ export default function ClinicStaff() {
           </table>
         </div>
       </section>
+      <VetSchedule clinicId={clinicId} vets={members.filter((m) => m.is_active && m.role === 'veterinarian').map((m) => ({ user_id: m.user_id, name: m.profiles?.full_name ?? 'Vet' }))} />
     </div>
   );
 }

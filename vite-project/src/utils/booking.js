@@ -87,4 +87,4 @@ export function ageLabel(birth) {
 export const APPT_SELECT =
   'id, clinic_id, status, source, requested_date, requested_time, start_at, end_at, owner_notes, clinic_message, created_at, vet_id, '
   + 'customer_id, pet_id, appointment_type_id, video_link, '
-  + 'pets(name, species, breed), customers(full_name, phone, email), appointment_types(name, duration_minutes, is_online), vet:profiles(full_name)';
+  + 'pets(name, species, breed, temperament, birth_date), customers(full_name, phone, email), appointment_types(name, duration_minutes, is_online), vet:profiles(full_name)';

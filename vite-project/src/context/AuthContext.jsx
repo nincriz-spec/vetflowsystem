@@ -34,7 +34,7 @@ export function AuthProvider({ children }) {
     }
     setAccountError(null);
     const [profile, admin, memberships, username] = await Promise.all([
-      supabase.from('profiles').select('id, full_name, email, phone').eq('id', userId).maybeSingle(),
+      supabase.from('profiles').select('id, full_name, email, phone, avatar').eq('id', userId).maybeSingle(),
       supabase.from('platform_admins').select('user_id').eq('user_id', userId).maybeSingle(),
       supabase.rpc('my_memberships'),
       supabase.rpc('my_username'), // may not exist yet if the username SQL hasn't been run

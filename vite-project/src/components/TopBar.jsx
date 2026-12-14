@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Icon from './Icon.jsx';
 import Logo from './Logo.jsx';
 import { BRAND } from '../brand.js';
 import { supabase } from '../supabase.js';
 import { initials } from '../utils/format.js';
+import { AVATARS } from '../utils/avatars.js';
+import StaffAvatar from './StaffAvatar.jsx';
+import Modal from './Modal.jsx';
 import { SPECIES_LABEL } from '../utils/booking.js';
 
 /** Closes a popup when you click outside it or press Escape. */
@@ -28,6 +32,16 @@ function QuickSearch({ clinicId }) {
   const [open, setOpen] = useState(false);
   const [res, setRes] = useState(null);
   const ref = useDismiss(open, setOpen);
+  const input = useRef(null);
+
+  // Ctrl K (or Cmd K) jumps to search from anywhere.
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); input.current?.focus(); input.current?.select(); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
 
   useEffect(() => {
     const term = q.trim().replace(/[%,()]/g, '');
@@ -56,9 +70,11 @@ function QuickSearch({ clinicId }) {
     <form className="tb-search" role="search" onSubmit={submit} ref={ref}>
       <Icon name="search" />
       <input
+        ref={input}
         value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => res && setOpen(true)}
-        placeholder="Search clients or pets" aria-label="Search clients or pets" autoComplete="off"
+        placeholder="Search clients or pets" aria-label="Search clients or pets (Ctrl K)" autoComplete="off"
       />
+      <kbd className="tb-kbd" aria-hidden="true">Ctrl K</kbd>
       {open && res && (
         <div className="tb-results">
           {empty && <p className="tb-empty">No clients or pets match “{q.trim()}”.</p>}
@@ -87,7 +103,8 @@ function QuickSearch({ clinicId }) {
  * The dark bar across the top of the staff and Super Admin screens.
  * alerts: [{ label, count, to }] shown under the bell.
  */
-export default function TopBar({ section, homeTo, site, siteSwitch, clinicId, alerts = [], profile, roleLabel, signOut, onMenu }) {
+export default function TopBar({ section, homeTo, site, siteSwitch, clinicId, alerts = [], profile, roleLabel, signOut, onMenu, onProfileChange }) {
+  const [picking, setPicking] = useState(false);
   const location = useLocation();
   const [menu, setMenu] = useState(null); // 'bell' | 'user' | null
   const bellRef = useDismiss(menu === 'bell', (v) => setMenu(v ? 'bell' : null));
@@ -126,7 +143,7 @@ export default function TopBar({ section, homeTo, site, siteSwitch, clinicId, al
 
       <div className="tb-pop" ref={userRef}>
         <button type="button" className="tb-user" aria-expanded={menu === 'user'} onClick={() => setMenu(menu === 'user' ? null : 'user')}>
-          <span className="avatar">{initials(profile?.full_name)}</span>
+          <StaffAvatar avatar={profile?.avatar} name={profile?.full_name} size={32} />
           <span className="tb-initials">{(profile?.full_name || profile?.email || '').split(/[ @]/)[0]}</span>
           <Icon name="chevdown" size={16} />
         </button>
@@ -137,11 +154,41 @@ export default function TopBar({ section, homeTo, site, siteSwitch, clinicId, al
               <span>{profile?.username ? `Username: ${profile.username}` : profile?.email}</span>
               <span className="tb-role">{roleLabel}</span>
             </div>
+            <button type="button" className="tb-item" onClick={() => { setMenu(null); setPicking(true); }}><span className="tb-item-emoji" aria-hidden="true">🦊</span>Choose my animal</button>
             <Link to="/update-password" className="tb-item"><Icon name="key" size={18} />Change password</Link>
             <button type="button" className="tb-item" onClick={signOut}><Icon name="logout" size={18} />Log out</button>
           </div>
         )}
       </div>
+      {picking && createPortal(<AvatarPicker profile={profile} onClose={() => setPicking(false)} onSaved={() => { setPicking(false); onProfileChange?.(); }} />, document.body)}
     </header>
+  );
+}
+
+/** Pick a cartoon animal for your profile picture. */
+function AvatarPicker({ profile, onClose, onSaved }) {
+  const [pick, setPick] = useState(profile?.avatar ?? null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    setBusy(true); setError('');
+    const { error: err } = await supabase.from('profiles').update({ avatar: pick }).eq('id', profile.id);
+    setBusy(false);
+    if (err) { setError(err.message); return; }
+    onSaved();
+  }
+  return (
+    <Modal title="Choose your animal" onClose={onClose}>
+      <p className="muted">It shows next to your name across CN, instead of your initials.</p>
+      <div className="avatar-grid" role="radiogroup" aria-label="Animals">
+        {Object.entries(AVATARS).map(([key, [emoji, bg]]) => (
+          <button type="button" key={key} role="radio" aria-checked={pick === key} aria-label={key}
+            className={`avatar-choice${pick === key ? ' on' : ''}`} style={{ background: bg }} onClick={() => setPick(key)}>{emoji}</button>
+        ))}
+        <button type="button" role="radio" aria-checked={pick === null} className={`avatar-choice initials${pick === null ? ' on' : ''}`} onClick={() => setPick(null)}>{initials(profile?.full_name)}</button>
+      </div>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="form-actions"><button type="button" className="btn" onClick={onClose}>Cancel</button><button type="button" className="btn btn-primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button></div>
+    </Modal>
   );
 }

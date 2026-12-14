@@ -3,6 +3,10 @@ import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom
 import NewInvoiceDialog from '../../components/clinic/NewInvoiceDialog.jsx';
 import { ConsultationDialog, LabDialog, openLabFile, VACCINE_KINDS, VaccinationDialog } from '../../components/clinic/RecordDialogs.jsx';
 import Icon from '../../components/Icon.jsx';
+import Temperament from '../../components/Temperament.jsx';
+import LabValues from '../../components/clinic/LabValues.jsx';
+import { ConsentDialog, ESTIMATE_STATUS, EstimateDialog, PassedDialog } from '../../components/clinic/GoLiveDialogs.jsx';
+import { peso } from '../../utils/format.js';
 import Loading from '../../components/Loading.jsx';
 import Modal from '../../components/Modal.jsx';
 import PetForm from '../../components/PetForm.jsx';
@@ -15,7 +19,7 @@ const QUICK_TIMES = [['Once a day', ['08:00']], ['Twice a day', ['08:00', '20:00
 /** A pet's clinical record for staff: details, conditions, medicines, doses and visits. */
 export default function ClinicPetDetail() {
   const { petId } = useParams();
-  const { clinicId, role } = useOutletContext();
+  const { clinicId, role, membership } = useOutletContext();
   const canRecord = ['owner', 'admin', 'veterinarian'].includes(role);
   const canEditPet = role !== 'assistant';
   const canBill = role !== 'assistant';
@@ -27,7 +31,7 @@ export default function ClinicPetDetail() {
 
   const load = useCallback(async () => {
     const weekAgo = todayIn('Asia/Manila', -6);
-    const [p, c, m, d, a, cs, vx, lb] = await Promise.all([
+    const [p, c, m, d, a, cs, vx, lb, cf, es] = await Promise.all([
       supabase.from('pets').select('*, customers(id, full_name, phone)').eq('id', petId).maybeSingle(),
       supabase.from('pet_conditions').select('*').eq('pet_id', petId).order('status').order('created_at', { ascending: false }),
       supabase.from('pet_medications').select('*, prescriber:profiles(full_name)').eq('pet_id', petId).order('created_at', { ascending: false }),
@@ -37,14 +41,16 @@ export default function ClinicPetDetail() {
       supabase.from('consultations').select('*, vet:profiles!consultations_vet_id_fkey(full_name)').eq('pet_id', petId).order('visit_date', { ascending: false }).order('created_at', { ascending: false }),
       supabase.from('vaccinations').select('*').eq('pet_id', petId).order('given_on', { ascending: false }),
       supabase.from('lab_results').select('*').eq('pet_id', petId).order('taken_on', { ascending: false }),
+      supabase.from('consent_forms').select('id, title, agreed_name, agreed_at').eq('pet_id', petId).order('agreed_at', { ascending: false }),
+      supabase.from('estimates').select('id, title, total_low, total_high, status, owner_message, created_at').eq('pet_id', petId).order('created_at', { ascending: false }),
     ]);
     setData({ pet: p.data, conditions: c.data ?? [], meds: m.data ?? [], doses: d.data ?? [], visits: a.data ?? [],
-      consultations: cs.data ?? [], vaccines: vx.data ?? [], labs: lb.data ?? [] });
+      consultations: cs.data ?? [], vaccines: vx.data ?? [], labs: lb.data ?? [], consents: cf.data ?? [], estimates: es.data ?? [] });
   }, [petId]);
   useEffect(() => { load(); }, [load]);
 
   if (!data) return <Loading />;
-  const { pet, conditions, meds, doses, visits, consultations, vaccines, labs } = data;
+  const { pet, conditions, meds, doses, visits, consultations, vaccines, labs, consents, estimates } = data;
   const consultOptions = consultations.map((c) => ({ id: c.id, label: `${dayLabel(c.visit_date)} · ${c.reason ?? 'Consultation'}` }));
   const apptOptions = visits.filter((a) => a.start_at && ['confirmed', 'completed'].includes(a.status))
     .map((a) => ({ id: a.id, label: `${dayLabel(dateIn(a.start_at))} ${timeLabel(a.start_at)} · ${a.appointment_types?.name ?? 'Visit'}` }));
@@ -55,24 +61,76 @@ export default function ClinicPetDetail() {
 
   return (
     <div className="page">
-      <header className="page-header">
-        <div>
-          <Link to={`/clinic/customers/${pet.customers.id}`} className="back-link">← {pet.customers.full_name}</Link>
-          <h1>{pet.name}{!pet.is_active && <> <span className="badge badge-muted">Inactive</span></>}</h1>
-          <p className="muted">
-            {[SPECIES_LABEL[pet.species], pet.breed, pet.sex !== 'unknown' && pet.sex, ageLabel(pet.birth_date), pet.weight_kg && `${Number(pet.weight_kg)} kg`].filter(Boolean).join(' · ')}
-            {pet.microchip && <> · Chip {pet.microchip}</>}
-          </p>
+      <Link to={`/clinic/customers/${pet.customers.id}`} className="back-link">← {pet.customers.full_name}</Link>
+      <section className="pet-head">
+        {(pet.allergies || pet.temperament === 'bites') && (
+          <div className="pet-head-alert" role="note">
+            <span aria-hidden="true">⚠</span>
+            <strong>{pet.allergies ? `Allergic to ${pet.allergies.replace(/^allergic to /i, '')}` : 'Handle with care'}</strong>
+            {pet.temperament === 'bites' && <span>· Bites when nervous: handle with care</span>}
+          </div>
+        )}
+        {pet.passed_on && <div className="pet-head-memory">🌈 In loving memory · passed away {dayLabel(pet.passed_on)}</div>}
+        <div className="pet-head-body">
+          <span className="pet-head-pic" style={{ background: { dog: '#fde7d2', cat: '#ece5fb', rabbit: '#e1f2e6' }[pet.species] ?? '#e9eef0' }} aria-hidden="true">
+            {{ dog: '🐶', cat: '🐱', rabbit: '🐰', bird: '🐦', hamster: '🐹' }[pet.species] ?? '🐾'}
+          </span>
+          <div className="pet-head-main">
+            <h1>{pet.name} <small>{[pet.breed, SPECIES_LABEL[pet.species]].filter(Boolean).join(' · ')}</small>{!pet.is_active && <> <span className="badge badge-muted">Inactive</span></>}</h1>
+            <div className="pet-facts">
+              {pet.sex !== 'unknown' && <span className="fact">{pet.sex === 'female' ? '♀ Female' : '♂ Male'}{pet.neutered ? (pet.sex === 'female' ? ', spayed' : ', neutered') : ''}</span>}
+              {pet.birth_date && <span className="fact">{ageLabel(pet.birth_date)} ({dayLabel(pet.birth_date)})</span>}
+              {pet.weight_kg && <span className="fact">{Number(pet.weight_kg)} kg</span>}
+              {(() => {
+                const shots = vaccines.filter((v) => v.kind === 'vaccine');
+                if (!shots.length) return <span className="fact fact-muted">No vaccines recorded</span>;
+                const overdue = shots.some((v) => v.next_due && v.next_due < today && !shots.some((w) => w.vaccine === v.vaccine && w.given_on > v.given_on));
+                return overdue ? <span className="fact fact-warn">Vaccine overdue</span> : <span className="fact fact-good">Vaccines up to date ✓</span>;
+              })()}
+              {consultations[0] && <span className="fact">Last visit {dayLabel(consultations[0].visit_date)}</span>}
+              {pet.microchip && <span className="fact">Chip {pet.microchip}</span>}
+              <Temperament value={pet.temperament} />
+            </div>
+          </div>
+          <div className="pet-head-owner">
+            <span className="muted small">Owner</span>
+            <strong>{pet.customers.full_name}</strong>
+            {pet.customers.phone && <a href={`tel:${pet.customers.phone.replace(/\s/g, '')}`}>📞 {pet.customers.phone}</a>}
+          </div>
         </div>
-        <div className="actions">
-          {canEditPet && <button type="button" className="btn" onClick={() => setDialog({ kind: 'pet' })}>Edit details</button>}
-          {canBill && <button type="button" className="btn" onClick={() => setDialog({ kind: 'invoice' })}>Bill client</button>}
+        <div className="pet-head-actions">
+          {canRecord && <button type="button" className="btn btn-primary" onClick={() => setDialog({ kind: 'consult' })}><Icon name="plus" />Start consultation</button>}
           {canRecord && <button type="button" className="btn" onClick={() => setDialog({ kind: 'medicine' })}><Icon name="plus" />Prescribe</button>}
-          {canRecord && <button type="button" className="btn btn-primary" onClick={() => setDialog({ kind: 'consult' })}><Icon name="plus" />New consultation</button>}
+          {canBill && <button type="button" className="btn" onClick={() => setDialog({ kind: 'invoice' })}>New invoice</button>}
+          {canEditPet && <button type="button" className="btn" onClick={() => setDialog({ kind: 'pet' })}>Edit details</button>}
+          {canEditPet && <Link className="btn" to={`/print/pet-tag/${pet.id}`}>🏷️ Lost-pet tag</Link>}
+          {canEditPet && <button type="button" className="btn" onClick={() => setDialog({ kind: 'consent' })}>📝 Consent form</button>}
+          {(canBill || canRecord) && <button type="button" className="btn" onClick={() => setDialog({ kind: 'estimate' })}>💬 Estimate</button>}
+          <button type="button" className="btn" onClick={async () => {
+            const { error: err } = await supabase.rpc('send_thank_you', { p_pet_id: pet.id });
+            setNotice(err ? err.message : `Thank-you card sent to ${pet.customers.full_name}. 💛`);
+          }}>💛 Thank-you card</button>
+          <a className="btn btn-ghost" href={`/print/thanks/${pet.id}`} target="_blank" rel="noreferrer">Print card</a>
+          {canEditPet && pet.is_active && <button type="button" className="btn btn-ghost" onClick={() => setDialog({ kind: 'passed' })}>🌈 Passed away</button>}
         </div>
-      </header>
+      </section>
       {notice && <p className="form-success" role="status">{notice}</p>}
-      {pet.allergies && <p className="allergy-banner"><strong>Allergies:</strong> {pet.allergies}</p>}
+
+      {(consents.length > 0 || estimates.length > 0) && (
+        <section className="panel">
+          <div className="panel-head"><h2>Consent forms and estimates</h2></div>
+          <ul className="cond-list">
+            {estimates.map((e) => (
+              <li key={e.id}><div className="cond-top"><strong>💬 {e.title}</strong> <span className="small">{peso(e.total_low)}{Number(e.total_high) !== Number(e.total_low) ? ` – ${peso(e.total_high)}` : ''}</span> <span className={`st ${ESTIMATE_STATUS[e.status][1]}`}>{ESTIMATE_STATUS[e.status][0]}</span></div>
+                {e.owner_message && <p className="small">Owner: “{e.owner_message}”</p>}</li>
+            ))}
+            {consents.map((c) => (
+              <li key={c.id}><div className="cond-top"><strong>📝 {c.title}</strong> <span className="st st-done">Agreed</span></div>
+                <p className="small muted">By {c.agreed_name} · {new Date(c.agreed_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })}</p></li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="panel flush">
         <div className="panel-head padded"><h2>Consultations</h2></div>
@@ -132,6 +190,7 @@ export default function ClinicPetDetail() {
                 <li key={l.id}>
                   <div className="cond-top"><strong>{l.test_name}</strong> <span className="small muted">{dayLabel(l.taken_on)}</span></div>
                   {l.result && <p className="small">{l.result}</p>}
+                  {Array.isArray(l.lab_values) && l.lab_values.length > 0 && <LabValues values={l.lab_values} />}
                   {l.file_path && <button type="button" className="btn btn-sm" onClick={async () => { if (!(await openLabFile(l.file_path))) setNotice('That file could not be opened.'); }}>Open {l.file_name ?? 'file'}</button>}
                 </li>
               ))}
@@ -203,6 +262,9 @@ export default function ClinicPetDetail() {
       )}
       {dialog?.kind === 'consult' && <ConsultationDialog clinicId={clinicId} pet={pet} item={dialog.item} canRecord={canRecord} appointments={apptOptions} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === 'vaccine' && <VaccinationDialog clinicId={clinicId} pet={pet} item={dialog.item} consultations={consultOptions} onClose={() => setDialog(null)} onDone={done} />}
+      {dialog?.kind === 'consent' && <ConsentDialog clinicId={clinicId} clinicName={membership?.clinic_name ?? 'the clinic'} pet={pet} onClose={() => setDialog(null)} onDone={done} />}
+      {dialog?.kind === 'estimate' && <EstimateDialog pet={pet} onClose={() => setDialog(null)} onDone={done} />}
+      {dialog?.kind === 'passed' && <PassedDialog pet={pet} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === 'lab' && <LabDialog clinicId={clinicId} pet={pet} consultations={consultOptions} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === 'invoice' && (
         <NewInvoiceDialog clinicId={clinicId} onClose={() => setDialog(null)} onDone={(id) => navigate(`/clinic/billing/${id}`)}
@@ -228,6 +290,7 @@ function MedRow({ m, today, doses, conditions, canRecord, onEdit }) {
       <div className="med-top">
         <strong>{m.name}</strong> <span className="med-dose">{m.dose}</span>
         {canRecord && <button type="button" className="btn btn-sm btn-ghost" onClick={onEdit}>Edit</button>}
+        <a className="btn btn-sm btn-ghost" href={`/print/med-label/${m.id}`} target="_blank" rel="noreferrer">Label</a>
       </div>
       <div className="small">{scheduleLabel(m)}{m.instructions ? ` · ${m.instructions}` : ''}</div>
       <div className="small muted">{courseLabel(m, today)}{cond ? ` · For ${cond.name}` : ''}{m.prescriber?.full_name ? ` · ${m.prescriber.full_name}` : ''}</div>

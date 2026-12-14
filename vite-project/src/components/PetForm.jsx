@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { supabase } from '../supabase.js';
 import { SEX, SPECIES } from '../utils/booking.js';
+import { TEMPERAMENTS } from './Temperament.jsx';
 
-const blank = { name: '', species: 'dog', breed: '', sex: 'unknown', neutered: '', birth_date: '', weight_kg: '', color: '', microchip: '', allergies: '', notes: '' };
+const blank = { name: '', species: 'dog', breed: '', sex: 'unknown', neutered: '', birth_date: '', weight_kg: '', color: '', microchip: '', allergies: '', notes: '', temperament: '' };
 
 /** Add or edit a pet. Used by clinic staff. */
 export default function PetForm({ clinicId, customerId, pet, onSaved, onCancel, compact = false }) {
@@ -24,6 +25,7 @@ export default function PetForm({ clinicId, customerId, pet, onSaved, onCancel, 
       birth_date: form.birth_date || null, weight_kg: form.weight_kg ? Number(form.weight_kg) : null,
       color: form.color.trim() || null, microchip: form.microchip.trim() || null,
       allergies: form.allergies.trim() || null, notes: form.notes.trim() || null,
+      temperament: form.temperament || null,
     };
     const { data, error: err } = pet
       ? await supabase.from('pets').update(values).eq('id', pet.id).select().single()
@@ -61,6 +63,17 @@ export default function PetForm({ clinicId, customerId, pet, onSaved, onCancel, 
         </div>
       )}
       <label className="field"><span>Allergies <em>(optional)</em></span><input value={form.allergies} onChange={set('allergies')} placeholder="Medicines or food your pet reacts to" /></label>
+      <fieldset className="field temper-pick">
+        <legend>Temperament at the clinic <em>(staff only)</em></legend>
+        <div>
+          <label className={`temper-opt${form.temperament === '' ? ' on' : ''}`}><input type="radio" name="temperament" value="" checked={form.temperament === ''} onChange={set('temperament')} />Not set</label>
+          {Object.entries(TEMPERAMENTS).map(([v, [icon, label]]) => (
+            <label key={v} className={`temper-opt temper-${v}${form.temperament === v ? ' on' : ''}`}>
+              <input type="radio" name="temperament" value={v} checked={form.temperament === v} onChange={set('temperament')} /><span aria-hidden="true">{icon}</span> {label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       {!compact && <label className="field"><span>Notes <em>(optional)</em></span><textarea rows={2} value={form.notes} onChange={set('notes')} /></label>}
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="actions end">

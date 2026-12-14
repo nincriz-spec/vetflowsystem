@@ -1,3 +1,4 @@
+import { CONSULT_TEMPLATES } from '../../content/consultTemplates.js';
 import { useState } from 'react';
 import { supabase } from '../../supabase.js';
 import { todayIn } from '../../utils/booking.js';
@@ -19,6 +20,11 @@ export function ConsultationDialog({ clinicId, pet, item, canRecord, appointment
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  function applyTemplate(id) {
+    const t = CONSULT_TEMPLATES.find((x) => x.id === id);
+    if (!t) return;
+    setForm((f) => ({ ...f, reason: t.reason, symptoms: t.symptoms, observations: t.observations, diagnosis: t.diagnosis, treatment_plan: t.treatment_plan, follow_up_note: t.follow_up_note }));
+  }
 
   async function save(status) {
     if (status === 'final' && !form.diagnosis.trim()) { setError('Add the diagnosis before finalising.'); return; }
@@ -61,6 +67,14 @@ export function ConsultationDialog({ clinicId, pet, item, canRecord, appointment
       <form className="form" onSubmit={(e) => { e.preventDefault(); save('draft'); }}>
         {item?.status === 'final' && <p className="badge badge-good">Finalised{item.finalised_at ? ` ${new Date(item.finalised_at).toLocaleDateString('en-PH')}` : ''}</p>}
         {pet.allergies && <p className="allergy-banner"><strong>Allergies:</strong> {pet.allergies}</p>}
+        {!readOnly && !item && (
+          <label className="field template-pick"><span>Start from a template <em>(optional)</em></span>
+            <select defaultValue="" onChange={(e) => applyTemplate(e.target.value)}>
+              <option value="">Blank consultation</option>
+              {CONSULT_TEMPLATES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+            </select>
+          </label>
+        )}
         <div className="field-row">
           {F({ k: 'visit_date', label: 'Visit date', type: 'date', max: todayIn() })}
           {!readOnly && appointments.length > 0 && (
@@ -159,6 +173,8 @@ export function VaccinationDialog({ clinicId, pet, item, consultations = [], onC
 
 export function LabDialog({ clinicId, pet, consultations = [], onClose, onDone }) {
   const [form, setForm] = useState({ test_name: '', taken_on: todayIn(), result: '', consultation_id: '' });
+  const [vals, setVals] = useState([]);
+  const setVal = (i, k) => (e) => setVals(vals.map((v, j) => (j === i ? { ...v, [k]: e.target.value } : v)));
   const [file, setFile] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -179,6 +195,9 @@ export function LabDialog({ clinicId, pet, consultations = [], onClose, onDone }
       clinic_id: clinicId, pet_id: pet.id, consultation_id: form.consultation_id || null,
       test_name: form.test_name.trim(), taken_on: form.taken_on, result: orNull(form.result),
       file_path, file_name: file ? file.name.slice(0, 200) : null,
+      lab_values: vals.filter((v) => v.name.trim()).length
+        ? vals.filter((v) => v.name.trim()).map((v) => ({ name: v.name.trim(), value: v.value === '' ? null : Number(v.value), unit: v.unit.trim() || null, low: v.low === '' ? null : Number(v.low), high: v.high === '' ? null : Number(v.high) }))
+        : null,
     });
     setBusy(false);
     if (err) setError(err.message); else onDone('Lab result saved.');
@@ -191,6 +210,20 @@ export function LabDialog({ clinicId, pet, consultations = [], onClose, onDone }
           <label className="field"><span>Date</span><input type="date" max={todayIn()} value={form.taken_on} onChange={set('taken_on')} /></label>
         </div>
         <label className="field"><span>Result or summary <em>(optional)</em></span><textarea rows={3} value={form.result} onChange={set('result')} /></label>
+        <fieldset className="lab-vals">
+          <legend>Values <em>(optional; anything outside the normal range is flagged)</em></legend>
+          {vals.map((v, i) => (
+            <div className="lab-val-row" key={i}>
+              <input aria-label="Name" placeholder="WBC" value={v.name} onChange={setVal(i, 'name')} />
+              <input aria-label="Value" type="number" step="any" placeholder="Value" value={v.value} onChange={setVal(i, 'value')} />
+              <input aria-label="Unit" placeholder="Unit" value={v.unit} onChange={setVal(i, 'unit')} />
+              <input aria-label="Normal low" type="number" step="any" placeholder="Low" value={v.low} onChange={setVal(i, 'low')} />
+              <input aria-label="Normal high" type="number" step="any" placeholder="High" value={v.high} onChange={setVal(i, 'high')} />
+              <button type="button" className="icon-btn" aria-label="Remove" onClick={() => setVals(vals.filter((_, j) => j !== i))}>✕</button>
+            </div>
+          ))}
+          <button type="button" className="btn btn-sm" onClick={() => setVals([...vals, { name: '', value: '', unit: '', low: '', high: '' }])}>+ Add a value</button>
+        </fieldset>
         <label className="field"><span>Attach a file <em>(PDF or image, up to 10 MB, optional)</em></span><input type="file" accept="application/pdf,image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
         {consultations.length > 0 && (
           <label className="field"><span>During consultation <em>(optional)</em></span>
