@@ -1,3 +1,4 @@
+import Referrals from '../../components/clinic/Referrals.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { NewBookingDialog } from '../../components/clinic/AppointmentDialogs.jsx';
@@ -169,6 +170,7 @@ export default function CustomerDetail() {
         <NewBookingDialog clinicId={clinicId} vets={staff.vets} types={staff.types} tz={staff.tz} preset={booking}
           onClose={() => setBooking(null)} onDone={(m) => { setBooking(null); setNotice(m); load(); }} />
       )}
+      <Referrals customerId={customerId} />
     </div>
   );
 }

@@ -140,7 +140,8 @@ export default function ClinicSettings() {
           </div>
           <p className="muted small">Phone check-in only works between these times. They’re also the staff work hours used for attendance.</p>
           <p className="small"><a href="/print/door-qr" target="_blank" rel="noreferrer">Print the door QR poster</a></p>
-          <h3 className="form-section">Pet of the day</h3>
+          <h3 className="form-section">Pet of the week</h3>
+          <p className="muted small">Shows on the waiting-room TV and on your website. Ask the owner first, and leave the name empty to hide it.</p>
           <div className="field-row">
             <label className="field"><span>Pet’s name <em>(leave empty to hide)</em></span><input value={tv.name} maxLength={60} onChange={(e) => setTv({ ...tv, name: e.target.value })} placeholder="Bruno" /></label>
             <label className="field"><span>Animal</span>

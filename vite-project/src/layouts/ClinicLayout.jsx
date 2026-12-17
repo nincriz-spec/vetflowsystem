@@ -5,6 +5,8 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import TopBar from '../components/TopBar.jsx';
 import RoamingPets from '../components/RoamingPets.jsx';
+import OfflineBar from '../components/OfflineBar.jsx';
+import DoseAlarm from '../components/DoseAlarm.jsx';
 import WhatsNew from '../components/WhatsNew.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { dateOnly, peso, ROLE_LABELS, STATUS_LABELS } from '../utils/format.js';
@@ -16,7 +18,7 @@ export const LOGIN_BRAND_KEY = 'cn.loginBrand';
 const OPEN = ['setup', 'active'];
 const SECTIONS = [
   ['/clinic/appointments', 'Appointments'], ['/clinic/queue', 'Walk-in queue'], ['/clinic/customers', 'Clients & pets'],
-  ['/clinic/pets', 'Clients & pets'], ['/clinic/reminders', 'Reminders'], ['/clinic/billing', 'Billing'], ['/clinic/closing', 'Daily closing'],
+  ['/clinic/pets', 'Clients & pets'], ['/clinic/reminders', 'Reminders'], ['/clinic/billing', 'Billing'], ['/clinic/closing', 'Daily closing'], ['/clinic/boarding', 'Boarding'], ['/clinic/admitted', 'Admitted'], ['/clinic/restock', 'Restock list'],
   ['/clinic/inventory', 'Inventory'], ['/clinic/reports', 'Reports'], ['/clinic/staff', 'Staff'],
   ['/clinic/services', 'Services'], ['/clinic/settings', 'Clinic settings'], ['/clinic/subscription', 'Subscription'],
 ];
@@ -80,6 +82,7 @@ export default function ClinicLayout() {
   }, [membership?.clinic_id, membership?.clinic_status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Requests waiting and reminders not yet handled, shown as counts in the menu.
+  const [dosesDue, setDosesDue] = useState(0);
   const [pending, setPending] = useState(0);
   const [dueCount, setDueCount] = useState(0);
   const [stockAlerts, setStockAlerts] = useState(0);
@@ -139,6 +142,7 @@ export default function ClinicLayout() {
           { label: 'Waiting in the walk-in queue', count: waitingNow, to: '/clinic/queue' },
           { label: 'Reminders to send', count: dueCount, to: '/clinic/reminders' },
           { label: 'Stock low or expiring', count: stockAlerts, to: '/clinic/inventory' },
+          { label: 'Medicine doses due', count: dosesDue, to: '/clinic/admitted' },
         ]}
         profile={profile}
         roleLabel={`${ROLE_LABELS[membership.role]}, ${membership.clinic_name}`}
@@ -153,9 +157,12 @@ export default function ClinicLayout() {
         <NavLink to="/clinic/appointments" className={link} title="Appointments"><Icon name="calendar" /><span className="side-text">Appointments</span>{pending > 0 && <span className="nav-count">{pending}</span>}</NavLink>
         <NavLink to="/clinic/queue" className={link} title="Walk-in queue"><Icon name="people" /><span className="side-text">Walk-in queue</span>{waitingNow > 0 && <span className="nav-count">{waitingNow}</span>}</NavLink>
         <NavLink to="/clinic/customers" className={link} title="Clients & pets"><Icon name="heart" /><span className="side-text">Clients &amp; pets</span></NavLink>
+        <NavLink to="/clinic/boarding" className={link} title="Boarding"><Icon name="box" /><span className="side-text">Boarding</span></NavLink>
         <p className="side-group">Medical</p>
         <NavLink to="/clinic/reminders" className={link} title="Reminders"><Icon name="clock" /><span className="side-text">Reminders</span>{dueCount > 0 && <span className="nav-count">{dueCount}</span>}</NavLink>
+        <NavLink to="/clinic/admitted" className={link} title="Admitted"><Icon name="clock" /><span className="side-text">Admitted</span>{dosesDue > 0 && <span className="nav-count nav-count-alarm">{dosesDue}</span>}</NavLink>
         <NavLink to="/clinic/inventory" className={link} title="Inventory"><Icon name="box" /><span className="side-text">Inventory</span>{stockAlerts > 0 && <span className="nav-count">{stockAlerts}</span>}</NavLink>
+        <NavLink to="/clinic/restock" className={link} title="Restock list"><Icon name="receipt" /><span className="side-text">Restock list</span></NavLink>
         {(membership.role !== 'assistant' || canManage) && <p className="side-group">Business</p>}
         {membership.role !== 'assistant' && <NavLink to="/clinic/billing" className={link} title="Billing"><Icon name="receipt" /><span className="side-text">Billing</span></NavLink>}
         {membership.role !== 'assistant' && <NavLink to="/clinic/closing" className={link} title="Daily closing"><Icon name="check" /><span className="side-text">Daily closing</span></NavLink>}
@@ -171,6 +178,8 @@ export default function ClinicLayout() {
       </nav>
 
       <main className="app-main">
+        <OfflineBar />
+        {isOpen && <DoseAlarm clinicId={membership.clinic_id} onCount={setDosesDue} />}
         <WhatsNew />
         <RoamingPets enabled={look.animations_on !== false} />
         {isOpen && notice && canManage && (

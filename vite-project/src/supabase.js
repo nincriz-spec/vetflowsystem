@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { offlineFetch, setTokenSource } from './utils/offline.js';
 
 // Accept the URL however it was pasted: keep only https://<project>.supabase.co
 function cleanUrl(value) {
@@ -19,5 +20,10 @@ export const isConfigured = Boolean(url && key);
 export const supabase = isConfigured
   ? createClient(url, key, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+      global: { fetch: offlineFetch },
     })
   : null;
+
+if (supabase) {
+  setTokenSource(async () => (await supabase.auth.getSession()).data.session?.access_token ?? null);
+}

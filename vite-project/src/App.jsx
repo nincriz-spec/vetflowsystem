@@ -33,6 +33,9 @@ import DoorQrPrint from './pages/DoorQrPrint.jsx';
 import PetTagPrint from './pages/PetTagPrint.jsx';
 import { MedLabelPrint, ThanksPrint } from './pages/PrintExtras.jsx';
 import CashClosing from './pages/clinic/CashClosing.jsx';
+import Boarding from './pages/clinic/Boarding.jsx';
+import Admitted from './pages/clinic/Admitted.jsx';
+import Restock from './pages/clinic/Restock.jsx';
 import CustomerHome from './pages/customer/Home.jsx';
 import AdminClinics from './pages/admin/Clinics.jsx';
 import ClinicDetail from './pages/admin/ClinicDetail.jsx';
@@ -89,6 +92,9 @@ export default function App() {
           <Route path="staff" element={<ClinicStaff />} />
           <Route path="settings" element={<ClinicSettings />} />
           <Route path="closing" element={<CashClosing />} />
+          <Route path="boarding" element={<Boarding />} />
+          <Route path="admitted" element={<Admitted />} />
+          <Route path="restock" element={<Restock />} />
           <Route path="subscription" element={<ClinicSubscription />} />
           <Route path="appointments" element={<ClinicAppointments />} />
           <Route path="queue" element={<ClinicQueue />} />

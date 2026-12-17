@@ -20,3 +20,8 @@ createRoot(document.getElementById('root')).render(
     )}
   </StrictMode>,
 );
+
+// Lets CN open even when the internet is down (only in the built app).
+if (import.meta.env?.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('/cn-sw.js').catch(() => {}); });
+}

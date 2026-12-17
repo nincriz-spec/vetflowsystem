@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { clearOfflineData, offlineState } from '../utils/offline.js';
 import { supabase } from '../supabase.js';
 
 const AuthContext = createContext(null);
@@ -72,7 +73,12 @@ export function AuthProvider({ children }) {
           password,
           options: { data: metadata, emailRedirectTo: `${window.location.origin}${redirectPath}` },
         }),
-      signOut: () => supabase.auth.signOut(),
+      signOut: async () => {
+        const waiting = offlineState().waiting;
+        if (waiting && !window.confirm(`${waiting} change${waiting === 1 ? '' : 's'} made offline ${waiting === 1 ? 'has' : 'have'} not been sent yet. Log out anyway and lose ${waiting === 1 ? 'it' : 'them'}?`)) return { error: null, cancelled: true };
+        await clearOfflineData();
+        return supabase.auth.signOut();
+      },
       sendPasswordReset: (email, redirectPath = '/update-password') =>
         supabase.auth.resetPasswordForEmail(email, {
           redirectTo: `${window.location.origin}${redirectPath}`,

@@ -5,6 +5,9 @@ import { ConsultationDialog, LabDialog, openLabFile, VACCINE_KINDS, VaccinationD
 import Icon from '../../components/Icon.jsx';
 import Temperament from '../../components/Temperament.jsx';
 import LabValues from '../../components/clinic/LabValues.jsx';
+import PetPackages from '../../components/clinic/PetPackages.jsx';
+import GroomingPhotos from '../../components/clinic/GroomingPhotos.jsx';
+import HealthTimeline from '../../components/clinic/HealthTimeline.jsx';
 import { ConsentDialog, ESTIMATE_STATUS, EstimateDialog, PassedDialog } from '../../components/clinic/GoLiveDialogs.jsx';
 import { peso } from '../../utils/format.js';
 import Loading from '../../components/Loading.jsx';
@@ -131,6 +134,13 @@ export default function ClinicPetDetail() {
           </ul>
         </section>
       )}
+
+      <PetPackages clinicId={clinicId} pet={pet} canSell={canBill} />
+      <GroomingPhotos clinicId={clinicId} pet={pet} />
+
+      <section className="panel">
+        <HealthTimeline key={`${pet.id}-${data ? JSON.stringify(Object.values(data).map((v) => (Array.isArray(v) ? v.length : 0))) : ''}`} petId={pet.id} petName={pet.name} />
+      </section>
 
       <section className="panel flush">
         <div className="panel-head padded"><h2>Consultations</h2></div>

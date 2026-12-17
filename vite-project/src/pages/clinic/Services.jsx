@@ -1,3 +1,4 @@
+import PackageTypes from '../../components/clinic/PackageTypes.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate, useOutletContext } from 'react-router-dom';
 import Icon from '../../components/Icon.jsx';
@@ -94,6 +95,7 @@ export default function ClinicServices() {
           </table>
         </div>
       </section>
+      <PackageTypes clinicId={clinicId} />
     </div>
   );
 }

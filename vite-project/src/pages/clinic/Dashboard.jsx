@@ -5,6 +5,7 @@ import Loading from '../../components/Loading.jsx';
 import Modal from '../../components/Modal.jsx';
 import Tala from '../../components/Tala.jsx';
 import Temperament from '../../components/Temperament.jsx';
+import RatingsCard from '../../components/clinic/RatingsCard.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { supabase } from '../../supabase.js';
 import { APPT_SELECT, SPECIES_LABEL, timeLabel, todayIn } from '../../utils/booking.js';
@@ -231,6 +232,8 @@ export default function ClinicDashboard() {
               {stock.length > 5 && <p className="small muted padded-x">and {stock.length - 5} more</p>}
             </section>
           )}
+
+          <RatingsCard clinicId={clinicId} />
 
           {nothingToDo && !showSteps && <section className="panel"><AllCaughtUp text="No requests, queue, reminders or stock alerts right now. Nice work!" size={100} /></section>}
 
